@@ -1,8 +1,8 @@
-import React, {useEffect, useMemo, useRef, useState} from "react";
-import { View, Text, Button } from "react-native";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { View, Text, Button, AppState, AppStateStatus } from "react-native";
 import { useRoute } from "@react-navigation/native";
 import { db } from "@/services/firebase/db";
-import { doc, onSnapshot, setDoc, updateDoc, serverTimestamp, Timestamp  } from "firebase/firestore";
+import { doc, onSnapshot, setDoc, updateDoc, serverTimestamp, Timestamp } from "firebase/firestore";
 import type { StudySession } from "@/types/models";
 import { alertError } from "@/utils/alerts";
 import { DEFAULT_BREAK_MIN, DEFAULT_FOCUS_MIN } from "@/constants";
@@ -13,24 +13,65 @@ import {
     showLocalNotificationNow,
 } from "@/services/notifications";
 
+const TICK_INTERVAL_MS = 1000;
+
 export default function SessionScreen() {
     const { params } = useRoute<any>();
     const gid: string = params.gid;
 
-    const [session, setSession] = useState<StudySession | null>(null);
+    const [session, setSession] = useState<(StudySession & { serverNow?: Timestamp }) | null>(null);
     const [now, setNow] = useState(Date.now());
     const [driftMs, setDriftMs] = useState(0);
     const [starting, setStarting] = useState(false);
     const [breaking, setBreaking] = useState(false);
 
-    // Track scheduled "phase end" notification id to cancel on changes
+    const appStateRef = useRef<AppStateStatus>(AppState.currentState);
+    const tickRef = useRef<number | null>(null);
+    const alignTimeoutRef = useRef<number | null>(null);
+
     const scheduledIdRef = useRef<string | null>(null);
-    // Avoid repeating foreground alerts every tick
     const lastAlertPhaseEndsAtRef = useRef<number | null>(null);
 
+    const startTick = () => {
+        if (tickRef.current || alignTimeoutRef.current) return;
+
+        // instant refresh on resume
+        setNow(Date.now());
+
+        // align the ticking to whole seconds to avoid drift and reduce perceived lag
+        const delay = TICK_INTERVAL_MS - (Date.now() % TICK_INTERVAL_MS);
+        alignTimeoutRef.current = setTimeout(() => {
+            alignTimeoutRef.current = null;
+            setNow(Date.now()); // fire once at the aligned boundary
+            tickRef.current = setInterval(() => setNow(Date.now()), TICK_INTERVAL_MS) as unknown as number;
+        }, delay) as unknown as number;
+    };
+
+    const stopTick = () => {
+        if (alignTimeoutRef.current) {
+            clearTimeout(alignTimeoutRef.current);
+            alignTimeoutRef.current = null;
+        }
+        if (tickRef.current) {
+            clearInterval(tickRef.current);
+            tickRef.current = null;
+        }
+    };
+
+    // 1s ticking for countdown
     useEffect(() => {
-        const t = setInterval(() => setNow(Date.now()), 1000);
-        return () => clearInterval(t);
+        if (appStateRef.current === "active") startTick();
+
+        const sub = AppState.addEventListener("change", (state) => {
+            appStateRef.current = state;
+            if (state === "active") startTick();
+            else stopTick();
+        });
+
+        return () => {
+            sub.remove();
+            stopTick();
+        };
     }, []);
 
     useEffect(() => {
@@ -42,14 +83,12 @@ export default function SessionScreen() {
             const ts = data?.serverNow;
             setDriftMs(ts?.toMillis ? ts.toMillis() - Date.now() : 0);
 
-            // Cancel previously scheduled notification
             if (scheduledIdRef.current) {
                 try { await cancelScheduledNotification(scheduledIdRef.current); } catch {}
                 scheduledIdRef.current = null;
             }
-            lastAlertPhaseEndsAtRef.current = null; // reset foreground alert flag
+            lastAlertPhaseEndsAtRef.current = null;
 
-            // Schedule new one if session exists and not ended yet
             if (data) {
                 const logicalNow = Date.now() + (ts?.toMillis ? ts.toMillis() - Date.now() : 0);
                 if (logicalNow < data.phaseEndsAt) {
@@ -61,9 +100,7 @@ export default function SessionScreen() {
                             data.status === "running" ? "Time to take a break." : "Time to start a new focus session."
                         );
                         scheduledIdRef.current = id;
-                    } catch {
-                        // ignore scheduling errors (permissions/device limitations)
-                    }
+                    } catch {}
                 }
             }
         });
@@ -154,20 +191,21 @@ export default function SessionScreen() {
 
             {session && (
                 <>
-                    <Text style={{ fontSize: 18 }}>{session.status === "running" ? "Focus time" : "Break time"}</Text>
+                    <Text style={{ fontSize: 18 }}>
+                        {phaseEnded ? "Time’s up" : session.status === "running" ? "Focus time" : "Break time"}
+                    </Text>
                     <Text style={{ fontSize: 48, fontWeight: "bold" }}>{mmss}</Text>
 
                     {phaseEnded ? (
                         session.status === "running" ? (
-                            <Button title={breaking ? "Switching..." : "Take a break"} onPress={startBreak} disabled={breaking}/>
+                            <Button title={breaking ? "Switching..." : "Take a break"} onPress={startBreak} disabled={breaking} />
                         ) : (
-                            <Button title={starting ? "Starting..." : "Start new focus session"} onPress={startFocus} disabled={starting}/>
+                            <Button title={starting ? "Starting..." : "Start new focus session"} onPress={startFocus} disabled={starting} />
                         )
                     ) : session.status === "running" ? (
-                        <Button title={breaking ? "Switching..." : "Take a break"} onPress={startBreak} disabled={breaking}/>
+                        <Button title={breaking ? "Switching..." : "Take a break"} onPress={startBreak} disabled={breaking} />
                     ) : (
-                        <Button title={starting ? "Starting..." : "Start new focus session"} onPress={startFocus} disabled={starting}
-                        />
+                        <Button title={starting ? "Starting..." : "Start new focus session"} onPress={startFocus} disabled={starting} />
                     )}
                 </>
             )}
