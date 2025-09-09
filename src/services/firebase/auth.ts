@@ -1,12 +1,25 @@
-import { getAuth, signInAnonymously, onAuthStateChanged, updateProfile } from "firebase/auth";
+import { Platform } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import {
+    getAuth,
+    initializeAuth,
+    signInAnonymously,
+    onAuthStateChanged,
+    updateProfile,
+    getReactNativePersistence
+} from "firebase/auth";
+import { firebaseApp } from "./app";
 import { db } from "./db";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 
-export const auth = getAuth();
+export const auth = initializeAuth(firebaseApp, {
+            persistence: getReactNativePersistence(AsyncStorage),
+        });
 
 export async function anonSignIn(username?: string) {
     const cred = await signInAnonymously(auth);
     if (username) await updateProfile(cred.user, { displayName: username });
+
     const ref = doc(db, "users", cred.user.uid);
     const snap = await getDoc(ref);
     if (!snap.exists()) {

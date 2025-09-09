@@ -1,56 +1,174 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, {useEffect, useMemo, useRef, useState} from "react";
 import { View, Text, Button } from "react-native";
 import { useRoute } from "@react-navigation/native";
 import { db } from "@/services/firebase/db";
-import { doc, onSnapshot, setDoc, updateDoc } from "firebase/firestore";
+import { doc, onSnapshot, setDoc, updateDoc, serverTimestamp, Timestamp  } from "firebase/firestore";
 import type { StudySession } from "@/types/models";
+import { alertError } from "@/utils/alerts";
+import { DEFAULT_BREAK_MIN, DEFAULT_FOCUS_MIN } from "@/constants";
+import * as Haptics from "expo-haptics";
+import {
+    scheduleLocalNotificationAt,
+    cancelScheduledNotification,
+    showLocalNotificationNow,
+} from "@/services/notifications";
 
 export default function SessionScreen() {
     const { params } = useRoute<any>();
     const gid: string = params.gid;
+
     const [session, setSession] = useState<StudySession | null>(null);
     const [now, setNow] = useState(Date.now());
+    const [driftMs, setDriftMs] = useState(0);
+    const [starting, setStarting] = useState(false);
+    const [breaking, setBreaking] = useState(false);
 
-    useEffect(() => { const t = setInterval(()=>setNow(Date.now()), 300); return ()=>clearInterval(t); }, []);
+    // Track scheduled "phase end" notification id to cancel on changes
+    const scheduledIdRef = useRef<string | null>(null);
+    // Avoid repeating foreground alerts every tick
+    const lastAlertPhaseEndsAtRef = useRef<number | null>(null);
+
+    useEffect(() => {
+        const t = setInterval(() => setNow(Date.now()), 1000);
+        return () => clearInterval(t);
+    }, []);
+
     useEffect(() => {
         const ref = doc(db, "groups", gid, "sessions", "current");
-        return onSnapshot(ref, (snap) => { setSession((snap.data() as any) || null); });
+        return onSnapshot(ref, async (snap) => {
+            const data = (snap.data() as (StudySession & { serverNow?: Timestamp })) || null;
+            setSession(data);
+
+            const ts = data?.serverNow;
+            setDriftMs(ts?.toMillis ? ts.toMillis() - Date.now() : 0);
+
+            // Cancel previously scheduled notification
+            if (scheduledIdRef.current) {
+                try { await cancelScheduledNotification(scheduledIdRef.current); } catch {}
+                scheduledIdRef.current = null;
+            }
+            lastAlertPhaseEndsAtRef.current = null; // reset foreground alert flag
+
+            // Schedule new one if session exists and not ended yet
+            if (data) {
+                const logicalNow = Date.now() + (ts?.toMillis ? ts.toMillis() - Date.now() : 0);
+                if (logicalNow < data.phaseEndsAt) {
+                    const fireDate = new Date(data.phaseEndsAt);
+                    try {
+                        const id = await scheduleLocalNotificationAt(
+                            fireDate,
+                            data.status === "running" ? "Focus finished" : "Break finished",
+                            data.status === "running" ? "Time to take a break." : "Time to start a new focus session."
+                        );
+                        scheduledIdRef.current = id;
+                    } catch {
+                        // ignore scheduling errors (permissions/device limitations)
+                    }
+                }
+            }
+        });
     }, [gid]);
 
     async function startFocus() {
-        const durationMin = 25, breakMin = 5;
-        await setDoc(doc(db, "groups", gid, "sessions", "current"), {
-            id: "current", groupId: gid, status: "running",
-            startAt: Date.now(), durationMin, breakMin,
-            phaseEndsAt: Date.now() + 3*1000//durationMin*60*1000
-        } as StudySession);
+        try {
+            setStarting(true);
+            const durationMin = DEFAULT_FOCUS_MIN ?? 25;
+            const breakMin = DEFAULT_BREAK_MIN ?? 5;
+            await setDoc(doc(db, "groups", gid, "sessions", "current"), {
+                id: "current",
+                groupId: gid,
+                status: "running",
+                startAt: Date.now(),
+                durationMin,
+                breakMin,
+                phaseEndsAt: Date.now() + durationMin * 60 * 1000,
+                serverNow: serverTimestamp(),
+            } as StudySession & { serverNow?: Timestamp });
+            await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        } catch (e) {
+            alertError(e, "Failed to start session");
+        } finally {
+            setStarting(false);
+        }
     }
+
     async function startBreak() {
         if (!session) return;
-        await updateDoc(doc(db, "groups", gid, "sessions", "current"), {
-            status: "break", phaseEndsAt: Date.now() + session.breakMin*60*1000
-        });
+        try {
+            setBreaking(true);
+            await updateDoc(doc(db, "groups", gid, "sessions", "current"), {
+                status: "break",
+                phaseEndsAt: Date.now() + session.breakMin * 60 * 1000,
+                serverNow: serverTimestamp(),
+            });
+            await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        } catch (e) {
+            alertError(e, "Failed to switch to break");
+        } finally {
+            setBreaking(false);
+        }
     }
 
-    const mmss = useMemo(() => {
-        if (!session) return "00:00";
-        const diff = Math.max(0, session.phaseEndsAt - now);
-        const s = Math.floor(diff/1000), m = String(Math.floor(s/60)).padStart(2,"0"), ss = String(s%60).padStart(2,"0");
-        return `${m}:${ss}`;
-    }, [session, now]);
+    const logicalNow = now + driftMs;
+    const { phaseEnded, mmss } = useMemo(() => {
+        if (!session) return { phaseEnded: false, mmss: "00:00" };
+        const diff = session.phaseEndsAt - logicalNow;
+        const ended = diff <= 0;
+        if (ended) return { phaseEnded: true, mmss: "00:00" };
+        const totalSec = Math.floor(diff / 1000);
+        const m = String(Math.floor(totalSec / 60)).padStart(2, "0");
+        const s = String(totalSec % 60).padStart(2, "0");
+        return { phaseEnded: false, mmss: `${m}:${s}` };
+    }, [session, logicalNow]);
+
+    // Foreground: when time's up, haptic + immediate local notification (once)
+    useEffect(() => {
+        if (!session || !phaseEnded) return;
+        if (lastAlertPhaseEndsAtRef.current === session.phaseEndsAt) return;
+        lastAlertPhaseEndsAtRef.current = session.phaseEndsAt;
+
+        (async () => {
+            try {
+                await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            } catch {}
+            try {
+                await showLocalNotificationNow(
+                    "Time’s up",
+                    session.status === "running"
+                        ? "Focus finished. Take a break?"
+                        : "Break finished. Start a new focus session?"
+                );
+            } catch {}
+        })();
+    }, [phaseEnded, session]);
 
     return (
-        <View style={{ flex:1, alignItems:"center", justifyContent:"center", gap: 12 }}>
-            {!session && <Button title="Start 25 min focus session" onPress={startFocus} />}
+        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 12 }}>
+            {!session && (
+                <Button
+                    title={starting ? "Starting..." : "Start 25 min focus session"}
+                    onPress={startFocus}
+                    disabled={starting}
+                />
+            )}
+
             {session && (
                 <>
-                    <Text style={{ fontSize: 18 }}>
-                        {session.status === "running" ? "Focus time" : "Break time"}
-                    </Text>
+                    <Text style={{ fontSize: 18 }}>{session.status === "running" ? "Focus time" : "Break time"}</Text>
                     <Text style={{ fontSize: 48, fontWeight: "bold" }}>{mmss}</Text>
-                    {session.status === "running"
-                        ? <Button title="Take a break" onPress={startBreak} />
-                        : <Button title="Start new focus session" onPress={startFocus} />}
+
+                    {phaseEnded ? (
+                        session.status === "running" ? (
+                            <Button title={breaking ? "Switching..." : "Take a break"} onPress={startBreak} disabled={breaking}/>
+                        ) : (
+                            <Button title={starting ? "Starting..." : "Start new focus session"} onPress={startFocus} disabled={starting}/>
+                        )
+                    ) : session.status === "running" ? (
+                        <Button title={breaking ? "Switching..." : "Take a break"} onPress={startBreak} disabled={breaking}/>
+                    ) : (
+                        <Button title={starting ? "Starting..." : "Start new focus session"} onPress={startFocus} disabled={starting}
+                        />
+                    )}
                 </>
             )}
         </View>
