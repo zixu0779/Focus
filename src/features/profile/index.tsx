@@ -1,5 +1,6 @@
 import React from "react";
-import { View, Text, StyleSheet, Image, ScrollView, TouchableOpacity } from "react-native";
+import {View, Text, StyleSheet, Image, ScrollView, TouchableOpacity, Button} from "react-native";
+import {auth} from "@/shared/firebase";
 // import { Picker } from "@react-native-picker/picker";
 
 export default function Profile() {
@@ -62,7 +63,7 @@ export default function Profile() {
       </View>
 
       {/* log out */}
-      <TouchableOpacity style={styles.logoutBtn}>
+      <TouchableOpacity style={styles.logoutBtn} onPress={() => auth.signOut()}>
         <Text style={styles.logoutText}>Log Out</Text>
       </TouchableOpacity>
     </ScrollView>

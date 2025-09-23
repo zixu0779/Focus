@@ -30,25 +30,24 @@
 ### Current Functions
 - App skeleton established
 - Login and registration functionality with email verification
-- Basic challenge generator (randomised)
-- Session timer control functionality implemented with notifications/haptics
-- Basic break option implemented
-- Basic leaderboard view
-- Group creation and management
+- Group creation and basic management
+- Leaderboard page
+- Basic session timer with notifications and haptics
+- Basic random challenge generator, included in session breaks
+- Basic user profile page
 
 ### TODO Items
 - Start styling according to hi-fi prototypes
 - Extend Firestore to store study session data such as picture, challenges completed, caption
 - Design and initialise challenges
 - Configure default session and challenge settings
-- Add profile page with diary of study logs
+- Add study logs to user profile page
 - Users on leaderboard display badges/titles next to their name
 - Rewards page to purchase items with points
-- Integrate challenges into study session
 - Post study session options such as uploading picture and sharing to social media
 - Structuring home page into widgets for easy viewing and accesible overview
 - Implementing group view page and browsing user study logs
-- Integrate APIs (social media, weather...)
+- Integrate APIs, e.g. calendar scheduling, social media sharing
 
 ### Current Challenges
 - Figuring out mobile network integration and the scope of what we can achieve with that

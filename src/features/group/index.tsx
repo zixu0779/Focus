@@ -65,7 +65,6 @@ export default function GroupScreen() {
                 <View style={{ flexDirection: "row", gap: 12 }}>
                     <Button title="Create" onPress={() => setShowCreate(true)} />
                     <Button title="Join" onPress={() => setShowJoin(true)} />
-                    <Button title="Logout(test)" onPress={() => auth.signOut()} />
                 </View>
             </View>
             {!uid ? (

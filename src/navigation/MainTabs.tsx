@@ -8,9 +8,11 @@ import Profile from "@/features/profile";
 import Session from "@/features/session";
 
 type MainTabParamList = {
+    Home: undefined;
     Group: undefined;
     Leaderboard: undefined;
     Session: undefined;
+    Profile: undefined;
 };
 
 const Tabs = createBottomTabNavigator<MainTabParamList>();
@@ -18,24 +20,19 @@ const Tabs = createBottomTabNavigator<MainTabParamList>();
 export default function MainTabs() {
     return (
         <Tabs.Navigator screenOptions={{ headerShown: false, tabBarStyle: { height: 100, paddingTop: 10 }}}>
-            {/* <Tabs.Screen name="Group" component={Group} /> */}
-            {/* <Tabs.Screen name="Leaderboard" component={Leaderboard} /> */}
-            {/* <Tabs.Screen name="Challenges" component={Challenges} /> */}
-            <Tabs.Screen name="Session" component={Session} />
-
-            {/* <Tabs.Screen
+            <Tabs.Screen
                 name="Home"
                 component={Home}
                 options={{
                 tabBarIcon: ({ focused }) => (
                     <Image
                         source={require("../../assets/icon/Home.png")}
-                        style={{ width: 30, height: 30, tintColor: focused ? "brown" : "black" }}
+                        style={{ width: 30, height: 30, tintColor: focused ? "#8b5e34" : "black" }}
                         resizeMode="contain"
                     />
                 ),
                 }}
-            />  */}
+            />
             <Tabs.Screen
                 name="Group"
                 component={Group}
@@ -62,6 +59,21 @@ export default function MainTabs() {
                 ),
                 }}
             />
+
+            <Tabs.Screen
+                name="Session"
+                component={Session}
+                options={{
+                    tabBarIcon: ({ focused }) => (
+                        <Image
+                            source={require("../../assets/icon/Clock.png")}
+                            style={{ width: 30, height: 30, tintColor: focused ? "#8b5e34" : "black" }}
+                            resizeMode="contain"
+                        />
+                    ),
+                }}
+            />
+
             <Tabs.Screen
                 name="Profile"
                 component={Profile}
