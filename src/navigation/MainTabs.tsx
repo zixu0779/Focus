@@ -4,14 +4,12 @@ import { Image } from "react-native";
 import Home from "@/features/home";
 import Group from "@/features/group";
 import Leaderboard from "@/features/leaderboard";
-import Challenges from "@/features/challenges";
 import Profile from "@/features/profile";
 import Session from "@/features/session";
 
 type MainTabParamList = {
     Group: undefined;
     Leaderboard: undefined;
-    Challenges: undefined;
     Session: undefined;
 };
 
@@ -50,19 +48,6 @@ export default function MainTabs() {
                     />
                 ),
                 }}
-            />  
-            <Tabs.Screen
-                name="Challenges"
-                component={Challenges}
-                options={{
-                tabBarIcon: ({ focused }) => (
-                    <Image
-                        source={require("../../assets/icon/Clock.png")}
-                        style={{ width: 30, height: 30, tintColor: focused ? "#8b5e34" : "black" }}
-                        resizeMode="contain"
-                    />
-                ),
-                }}
             />
             <Tabs.Screen
                 name="Leaderboard"
@@ -76,7 +61,7 @@ export default function MainTabs() {
                     />
                 ),
                 }}
-            />    
+            />
             <Tabs.Screen
                 name="Profile"
                 component={Profile}
@@ -89,7 +74,7 @@ export default function MainTabs() {
                     />
                 ),
                 }}
-            />          
+            />
 
         </Tabs.Navigator>
     );

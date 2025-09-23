@@ -1,12 +1,12 @@
 import {
-    collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, query, serverTimestamp,
-    setDoc, where, writeBatch, increment, limit, orderBy
+    collection, doc, getDoc, onSnapshot, query, serverTimestamp,
+    where, writeBatch, increment
 } from "firebase/firestore";
 import { auth, db } from "@/shared/firebase";
-import {GroupDoc, MembershipDoc, UserDoc, WithId} from "@/shared/types/models";
+import {GroupDoc, MembershipDoc, WithId} from "@/shared/types/models";
+import {membershipDocRef, membershipsRef} from "@/services";
 
-const groupsRef = () => collection(db, "groups");
-const membershipsRef = () => collection(db, "memberships");
+export const groupsRef = () => collection(db, "groups");
 
 export async function createGroup(name: string) {
     const u = auth.currentUser;
@@ -22,7 +22,7 @@ export async function createGroup(name: string) {
         memberCount: 1,
     } as Partial<GroupDoc>);
 
-    const mRef = doc(db, "memberships", `${gRef.id}_${u.uid}`);
+    const mRef = membershipDocRef(gRef.id, u.uid);
     batch.set(mRef, {
         groupId: gRef.id,
         uid: u.uid,
@@ -48,7 +48,7 @@ export async function joinGroup(groupId: string) {
     const gSnap = await getDoc(gRef);
     if (!gSnap.exists()) throw new Error("Group not found");
 
-    const mRef = doc(db, "memberships", `${id}_${u.uid}`);
+    const mRef = membershipDocRef(id, u.uid);
     const mSnap = await getDoc(mRef);
     if (mSnap.exists()) return;
 
@@ -73,7 +73,7 @@ export async function leaveGroup(groupId: string) {
     if (!u) throw new Error("Not signed in");
     const id = groupId.trim();
 
-    const mRef = doc(db, "memberships", `${id}_${u.uid}`);
+    const mRef = membershipDocRef(id, u.uid);
     const gRef = doc(db, "groups", id);
 
     const batch = writeBatch(db);
@@ -85,7 +85,7 @@ export async function leaveGroup(groupId: string) {
     await batch.commit();
 }
 
-// membership changed -> update a groupIds list
+// Return my groups: a list consist of (gid + GroupDoc)
 export function subscribeMyGroups(
     cb: (rows: Array<WithId<GroupDoc>>) => void,
     onError?: (e: any) => void
@@ -113,94 +113,4 @@ export function subscribeMyGroups(
     }, onError);
 
     return () => unsub();
-}
-
-// export function subscribeGroupLeaderboard(
-//     groupId: string,
-//     cb: (rows: Array<WithId<MembershipDoc>>) => void,
-//     onError?: (e: any) => void,
-//     topN: number = 100
-// ) {
-//     const q = query(
-//         membershipsRef(),
-//         where("groupId", "==", groupId),
-//         orderBy("points", "desc"),
-//         limit(topN)
-//     );
-//
-//     const unsub = onSnapshot(
-//         q, (snap) => {
-//             const rows = snap.docs.map(
-//                 (d) => ({
-//                     id: d.id, ...(d.data() as MembershipDoc)
-//                 })
-//             );
-//             cb(rows);
-//         },
-//         onError
-//     );
-//     return unsub;
-// }
-
-export type LeaderboardRowWithUser = WithId<MembershipDoc> & {
-    user?: Pick<UserDoc, "username" | "nickName" | "photoURL">;
-};
-
-const _userMiniCache = new Map<string, Pick<UserDoc, "username" | "nickName" | "photoURL">>();
-
-export function subscribeGroupLeaderboardWithUsers(
-    groupId: string,
-    cb: (rows: Array<LeaderboardRowWithUser>) => void,
-    onError?: (e: any) => void,
-    topN: number = 100
-) {
-    const q = query(
-        membershipsRef(),
-        where("groupId", "==", groupId),
-        orderBy("points", "desc"),
-        limit(topN)
-    );
-
-    const unsub = onSnapshot(
-        q,
-        async (snap) => {
-            const baseRows: Array<WithId<MembershipDoc>> = snap.docs.map(
-                (d) => ({ id: d.id, ...(d.data() as MembershipDoc) })
-            );
-
-            // Replenish user cache
-            const miss = Array.from(
-                new Set(baseRows.map((r) => r.uid).filter(
-                    (uid) => !_userMiniCache.has(uid)))
-            );
-
-            if (miss.length) {
-                await Promise.all(
-                    miss.map(async (uid) => {
-                        const us = await getDoc(doc(db, "users", uid));
-                        if (us.exists()) {
-                            const u = us.data() as UserDoc;
-                            _userMiniCache.set(uid, {
-                                username: u.username,
-                                nickName: u.nickName ?? null,
-                                photoURL: u.photoURL ?? null,
-                            });
-                        } else {
-                            _userMiniCache.set(uid, { username: uid, nickName: null, photoURL: null });
-                        }
-                    })
-                );
-            }
-
-            const enriched: Array<LeaderboardRowWithUser> = baseRows.map((r) => ({
-                ...r,
-                user: _userMiniCache.get(r.uid),
-            }));
-
-            cb(enriched);
-        },
-        onError
-    );
-
-    return unsub;
 }

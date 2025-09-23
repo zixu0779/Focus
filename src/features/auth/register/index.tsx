@@ -25,9 +25,9 @@ export default function SignUpScreen() {
         }
         const n = nickName.trim();
         const e = email.trim();
-        if (!n || n.length < 2)
+        if (n && n.length < 2)
             return alertInfo("Invalid nickName", "nickName must be at least 2 characters.");
-        if (!e || !/^\S+@\S+\.\S+$/.test(e))
+                if (!e || !/^\S+@\S+\.\S+$/.test(e))
             return alertInfo("Invalid Email", "Email format is incorrect.");
         if (!pwd || pwd.length < 6)
             return alertInfo("Invalid Password", "Password must be at least 6 characters.");

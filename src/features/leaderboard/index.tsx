@@ -1,9 +1,7 @@
 import React, {useEffect, useMemo, useRef, useState} from "react";
 import {View, Text, FlatList, ActivityIndicator, Pressable} from "react-native";
-import { useRoute } from "@react-navigation/native";
-import { auth, db } from "@/shared/firebase";
 import Screen from "@/shared/components/Screen";
-import {GroupDoc, MembershipDoc, UserDoc, WithId} from "@/shared/types/models";
+import {GroupDoc, WithId} from "@/shared/types/models";
 import {subscribeGroupLeaderboardWithUsers,
     subscribeMyGroups,
     type LeaderboardRowWithUser

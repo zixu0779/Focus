@@ -2,6 +2,7 @@ import type { Timestamp } from "firebase/firestore";
 
 export type UID = string;
 export type GID = string;
+export const membershipId = (groupId: GID, uid: UID) => `${groupId}_${uid}`;
 
 export type WithId<T> = T & { id: string };
 
@@ -39,11 +40,9 @@ export type MembershipDoc = {
 export type TimerStatus = "running" | "break";
 
 export interface TimerDoc {
-    id: "current";
     status: TimerStatus;
     startAt: number;
     durationMin: number;
-    breakMin: number;
     phaseEndsAt: number;
     scope: "personal" | "group";
 
