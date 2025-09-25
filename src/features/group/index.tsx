@@ -8,6 +8,7 @@ import { alertInfo, alertError } from "@/shared/ui/alerts";
 import {GroupDoc, WithId} from "@/shared/types/models";
 import { useNavigation } from "@react-navigation/native";
 import { styles } from "@/shared/styles/GroupListStyle";
+import * as Clipboard from 'expo-clipboard';
 
 export default function GroupScreen() {
     const uid = auth.currentUser?.uid ?? null;
@@ -63,6 +64,15 @@ export default function GroupScreen() {
         }
     };
     
+    const copyGroupId = async (gid: string) => {
+        try {
+            await Clipboard.setStringAsync(gid);
+            alertInfo("Copied group ID", "");
+        } catch (e: any) {
+            alertError(e, "Failed to copy");
+        }
+    };
+    
     type GroupItem = {
         name: string;
         memberCount?: number;
@@ -77,8 +87,7 @@ export default function GroupScreen() {
                 <Text style={styles.groupMembers}>Members: {item.memberCount ?? "-"}</Text>
             </View>
             <View style={styles.iconRow}>
-                {/* TODO: copy join code to clipboard */}
-                <TouchableOpacity>
+                <TouchableOpacity onPress={() => copyGroupId(item.id)}>
                     <MaterialIcons name="content-copy" size={22} color="black" style={styles.icon} />
                 </TouchableOpacity>
                 {/* TODO: check if group owner, delete group if yes else leave */}
