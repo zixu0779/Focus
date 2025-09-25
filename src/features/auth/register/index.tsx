@@ -5,7 +5,6 @@ import {
   TextInput,
   Pressable,
   ActivityIndicator,
-  Image,
   StyleSheet,
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
@@ -135,33 +134,6 @@ export default function SignUpScreen() {
             )}
           </Pressable>
 
-          <View style={styles.dividerRow}>
-            <View style={styles.divider} />
-            <Text style={styles.orText}>OR</Text>
-            <View style={styles.divider} />
-          </View>
-
-          <Pressable
-            style={({ pressed }) => [
-              styles.googleBtn,
-              pressed && { transform: [{ scale: 0.99 }] },
-            ]}
-            onPress={() => {
-              // TODO: hook up Google Sign-In
-            }}
-            accessibilityRole="button"
-            accessibilityLabel="Continue with Google"
-          >
-            <Image
-              source={{
-                uri:
-                  "https://upload.wikimedia.org/wikipedia/commons/5/53/Google_%22G%22_Logo.svg",
-              }}
-              style={styles.googleIcon}
-            />
-            <Text style={styles.googleText}>Continue With Google</Text>
-          </Pressable>
-
           <View style={styles.footerRow}>
             <Text style={styles.footerText}>Already have an account? </Text>
             <Pressable onPress={() => nav.replace("Login")}>
@@ -175,8 +147,8 @@ export default function SignUpScreen() {
 }
 
 const COLORS = {
-  bg: "#F7EFE3",       
-  card: "#FBF6EC", 
+  bg: "#F7EFE3",
+  card: "#FBF6EC",
   textDark: "#653F22",
   brown: "#6B4B2A",
   inputBg: "#FFFFFF",
@@ -244,47 +216,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "700",
     letterSpacing: 0.3,
-  },
-  dividerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginVertical: 18,
-  },
-  divider: {
-    flex: 1,
-    height: 1.5,
-    backgroundColor: "#D6CFC4",
-  },
-  orText: {
-    marginHorizontal: 16,
-    fontWeight: "800",
-    color: COLORS.textDark,
-    letterSpacing: 1,
-  },
-  googleBtn: {
-    height: 48,
-    borderRadius: 12,
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 14,
-    shadowColor: COLORS.shadow,
-    shadowOpacity: 1,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 3,
-  },
-  googleIcon: {
-    width: 22,
-    height: 22,
-    marginRight: 10,
-  },
-  googleText: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: "#374151",
   },
   footerRow: {
     flexDirection: "row",
