@@ -1,10 +1,13 @@
 import React, { useEffect, useState } from "react";
-import {ActivityIndicator, Alert, Button, FlatList, Modal, Pressable, Text, TextInput, View} from "react-native";
+import { ActivityIndicator, Alert, Button, FlatList, Modal, Pressable, Text, TextInput, View, StyleSheet, TouchableOpacity } from "react-native";
+import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import Screen from "@/shared/components/Screen";
 import { auth } from "@/shared/firebase";
 import { createGroup, joinGroup, leaveGroup, subscribeMyGroups } from "@/services";
 import { alertInfo, alertError } from "@/shared/ui/alerts";
 import {GroupDoc, WithId} from "@/shared/types/models";
+import { useNavigation } from "@react-navigation/native";
+import { styles } from "@/shared/styles/GroupListStyle";
 
 export default function GroupScreen() {
     const uid = auth.currentUser?.uid ?? null;
@@ -17,6 +20,8 @@ export default function GroupScreen() {
 
     const [showJoin, setShowJoin] = useState(false);
     const [joinCode, setJoinCode] = useState("");  // TODO: real join code & paste
+    
+    const nav = useNavigation<any>();
 
     useEffect(() => {
         if (!uid) { setItems([]); setLoading(false); return; }
@@ -57,16 +62,54 @@ export default function GroupScreen() {
             alertError("Failed to Join Group");
         }
     };
+    
+    type GroupItem = {
+        name: string;
+        memberCount?: number;
+        id: string;
+    }
+    
+    // Render group for FlatList
+    const renderGroup = ({item}: {item: GroupItem}) => (
+        <TouchableOpacity style={styles.groupCard} onPress={() => nav.navigate("ViewGroup")}>
+            <View style={styles.textRow}>
+                <Text style={styles.groupName}>{item.name}</Text>
+                <Text style={styles.groupMembers}>Members: {item.memberCount ?? "-"}</Text>
+            </View>
+            <View style={styles.iconRow}>
+                {/* TODO: copy join code to clipboard */}
+                <TouchableOpacity>
+                    <MaterialIcons name="content-copy" size={22} color="black" style={styles.icon} />
+                </TouchableOpacity>
+                {/* TODO: check if group owner, delete group if yes else leave */}
+                <TouchableOpacity onPress={() => leaveGroup(item.id)}>
+                    <MaterialIcons name="delete" size={22} color="black" style={styles.icon} />
+                </TouchableOpacity>
+            </View>
+        </TouchableOpacity>
+    );
 
     return (
-        <Screen>
-            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-                <Text style={{ fontSize: 22, fontWeight: "700" }}>My Groups</Text>
-                <View style={{ flexDirection: "row", gap: 12 }}>
-                    <Button title="Create" onPress={() => setShowCreate(true)} />
-                    <Button title="Join" onPress={() => setShowJoin(true)} />
-                </View>
+        <View style={styles.container}>
+            
+            {/* Header Section */}
+            <View style={styles.header}>
+                <Text style={styles.title}>Find your crew</Text>
+                <Text style={styles.bigTitle}>Group</Text>
+                <Text style={styles.subtitle}>Want to meet your group friends?</Text>
             </View>
+    
+            {/* Buttons */}
+            <View style={styles.buttonRow}>
+                <TouchableOpacity style={styles.button} onPress={() => setShowJoin(true)}>
+                    <Text style={styles.buttonText}>Join a group</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.button} onPress={() => setShowCreate(true)}>
+                    <Text style={styles.buttonText}>Create new group</Text>
+                </TouchableOpacity>
+            </View>
+            
+            {/* Groups List */}
             {!uid ? (
                 <Text>Please sign in.</Text>
             ) : loading ? (
@@ -78,27 +121,12 @@ export default function GroupScreen() {
             ) : (
                 <FlatList
                     data={items}
-                    keyExtractor={(it) => it.id}
-                    ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
-                    renderItem={({ item }) => {
-                        return (
-                            <View style={{ padding: 14, borderWidth: 1, borderRadius: 12 }}>
-                                <Text style={{ fontSize: 16, fontWeight: "600" }}>{item.name}</Text>
-                                <Text style={{ marginTop: 4, opacity: 0.7 }}>
-                                    Members: {item.memberCount ?? "-"} | Join code: {item.id}
-                                </Text>
-                                <View style={{ flexDirection: "row", gap: 12, marginTop: 12 }}>
-                                    <Button title="Open" onPress={() =>
-                                        Alert.alert("TODO", `Open group: ${item.name}`)} />
-                                    <Button title="Leave" onPress={() =>
-                                        leaveGroup(item.id)} />
-                                </View>
-                            </View>
-                        );
-                    }}
+                    keyExtractor={(item) => item.id}
+                    renderItem={renderGroup}
+                    contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 10 }}
                 />
             )}
-
+            
             {/* Create group */}
             <Modal visible={showCreate} transparent animationType="fade" onRequestClose={() => setShowCreate(false)}>
                 <View style={{ flex: 1, backgroundColor: "#00000066", alignItems: "center", justifyContent: "center" }}>
@@ -106,6 +134,7 @@ export default function GroupScreen() {
                         <Text style={{ fontSize: 18, fontWeight: "700" }}>Create Group</Text>
                         <TextInput
                             placeholder="Group name"
+                            placeholderTextColor={"#888"}
                             value={createName}
                             onChangeText={setCreateName}
                             style={{ marginTop: 12, borderWidth: 1, borderRadius: 8, padding: 10 }}
@@ -125,6 +154,7 @@ export default function GroupScreen() {
                         <Text style={{ fontSize: 18, fontWeight: "700" }}>Join Group</Text>
                         <TextInput
                             placeholder="Join code (gid)"
+                            placeholderTextColor={"#888"}
                             value={joinCode}
                             onChangeText={setJoinCode}
                             autoCapitalize="none"
@@ -137,6 +167,6 @@ export default function GroupScreen() {
                     </View>
                 </View>
             </Modal>
-        </Screen>
+        </View>
     );
 }

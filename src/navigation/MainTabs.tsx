@@ -2,7 +2,7 @@ import React from "react";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { Image } from "react-native";
 import Home from "@/features/home";
-import Group from "@/features/group";
+import Group from "@/navigation/GroupsNavigator";
 import Leaderboard from "@/features/leaderboard";
 import Profile from "@/features/profile";
 import Session from "@/features/session";
