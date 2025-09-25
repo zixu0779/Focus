@@ -97,6 +97,18 @@ export default function GroupScreen() {
             </View>
         </TouchableOpacity>
     );
+    
+    // Buttons
+    const Buttons = () => (
+        <View style={styles.buttonRow}>
+            <TouchableOpacity style={styles.button} onPress={() => setShowJoin(true)}>
+                <Text style={styles.buttonText}>Join a group</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.button} onPress={() => setShowCreate(true)}>
+                <Text style={styles.buttonText}>Create new group</Text>
+            </TouchableOpacity>
+        </View>
+    );
 
     return (
         <View style={styles.container}>
@@ -107,33 +119,29 @@ export default function GroupScreen() {
                 <Text style={styles.bigTitle}>Group</Text>
                 <Text style={styles.subtitle}>Want to meet your group friends?</Text>
             </View>
-    
-            {/* Buttons */}
-            <View style={styles.buttonRow}>
-                <TouchableOpacity style={styles.button} onPress={() => setShowJoin(true)}>
-                    <Text style={styles.buttonText}>Join a group</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.button} onPress={() => setShowCreate(true)}>
-                    <Text style={styles.buttonText}>Create new group</Text>
-                </TouchableOpacity>
-            </View>
             
             {/* Groups List */}
             {!uid ? (
-                <Text>Please sign in.</Text>
+                <Text style={styles.noGroup}>Please sign in.</Text>
             ) : loading ? (
                 <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
                     <ActivityIndicator />
                 </View>
             ) : items.length === 0 ? (
-                <Text>You haven’t joined any groups yet. Create or join one to get started.</Text>
+                <View>
+                    <Buttons />
+                    <Text style={styles.noGroup}>You haven’t joined any groups yet. Create or join one to get started.</Text>
+                </View>
             ) : (
-                <FlatList
-                    data={items}
-                    keyExtractor={(item) => item.id}
-                    renderItem={renderGroup}
-                    contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 10 }}
-                />
+                <View>
+                    <Buttons />
+                    <FlatList
+                        data={items}
+                        keyExtractor={(item) => item.id}
+                        renderItem={renderGroup}
+                        contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 10 }}
+                    />
+                </View>
             )}
             
             {/* Create group */}

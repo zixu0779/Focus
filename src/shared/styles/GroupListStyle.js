@@ -99,22 +99,19 @@ export const styles = StyleSheet.create({
     icon: {
         marginLeft: 12
     },
-
-    bottomNav: {
-        flexDirection: "row",
-        justifyContent: "space-around",
+    
+    noGroup: {
         backgroundColor: "white",
-        paddingVertical: 10,
-        borderTopLeftRadius: 12,
-        borderTopRightRadius: 12,
+        borderRadius: 12,
+        margin: 20,
+        padding: 10,
+        textAlign: "center",
+        color: "gray",
+        fontStyle: "italic",
         shadowColor: "#000",
         shadowOpacity: 0.1,
-        shadowOffset: { width: 0, height: -2 },
+        shadowOffset: { width: 0, height: 2 },
         shadowRadius: 4,
-        elevation: 5,
-    },
-    
-    navItem: {
-        alignItems: "center"
+        elevation: 2,
     },
 });

@@ -21,7 +21,19 @@ const Tabs = createBottomTabNavigator<MainTabParamList>();
 
 export default function MainTabs() {
     return (
-        <Tabs.Navigator screenOptions={{ headerShown: false, tabBarStyle: { height: 60, paddingTop: 5, alignItems: "center" }}}>
+        <Tabs.Navigator screenOptions={{ 
+            headerShown: false, tabBarActiveTintColor: colors.focused, tabBarStyle: { 
+                height: 60, 
+                paddingTop: 5, 
+                alignItems: "center", 
+                borderTopLeftRadius: 12, 
+                borderTopRightRadius: 12, 
+                shadowColor: "#000", 
+                shadowOpacity: 0.1, 
+                shadowOffset: { width: 0, height: -1 }, 
+                shadowRadius: 3, 
+                elevation: 3}
+        }}>
             <Tabs.Screen
                 name="Home"
                 component={Home}
