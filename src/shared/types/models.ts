@@ -37,16 +37,12 @@ export type MembershipDoc = {
     lastActiveAt?: Timestamp | null;
 };
 
-export type TimerStatus = "running" | "break";
+export type TimerMode = 'idle' | 'focus' | 'challenge';
 
 export interface TimerDoc {
-    status: TimerStatus;
+    mode: TimerMode;
     startAt: number;
-    durationMin: number;
+    durationMs: number;
     phaseEndsAt: number;
-    scope: "personal" | "group";
-
-    serverNow?: any;
-    userId?: string;          // set when scope === "personal"
-    groupId?: string;         // set when scope === "group"
+    challengeText?: string;
 }

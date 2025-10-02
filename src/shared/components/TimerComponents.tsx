@@ -1,0 +1,136 @@
+import React from "react";
+import { Platform, Text, View, StyleSheet, Dimensions } from "react-native";
+import type { TextStyle } from "react-native";
+import { Picker } from "@react-native-picker/picker";
+import {fontWeights} from "@/shared/styles/themes";
+
+const DIGIT_FONT_FAMILY = Platform.OS === "android" ? "monospace" : undefined;
+const DIGIT_FONT_SIZE = Platform.select({ ios: 32, android: undefined, default: 38 })!;
+
+const timerTextStyle: TextStyle = {
+    fontSize: DIGIT_FONT_SIZE,
+    fontWeight: fontWeights.bold,
+    fontFamily: DIGIT_FONT_FAMILY,
+    fontVariant: Platform.OS === "ios" ? (["tabular-nums"] as const) : undefined,
+    includeFontPadding: false,
+    letterSpacing: 1,
+    textAlign: "center",
+};
+
+export const colonStyle: TextStyle = {
+    ...timerTextStyle,
+    opacity: 0.6,
+};
+
+const SCREEN_W = Dimensions.get("window").width;
+const WHEEL_WIDTH = DIGIT_FONT_SIZE * 1.2 + 66;
+const PICKER_HEIGHT = DIGIT_FONT_SIZE * 2.5 + 80;
+
+export function TimerText({ hms: { h, m, s } }: { hms: { h: string; m: string; s: string }
+}) {
+    return (
+        <Text>
+            <Text style={timerTextStyle}>{h}</Text>
+            <Text style={colonStyle}>:</Text>
+            <Text style={timerTextStyle}>{m}</Text>
+            <Text style={colonStyle}>:</Text>
+            <Text style={timerTextStyle}>{s}</Text>
+        </Text>
+    );
+}
+
+export type WheelDurationPickerProps = {
+    h: number; m: number; s: number;
+    onChange: (h: number, m: number, s: number) => void;
+    hoursMax?: number;
+};
+
+export function DurationPicker({
+                           h, m, s,
+                           onChange,
+                           hoursMax = 23,
+                       }: WheelDurationPickerProps) {
+    const hours = Array.from({ length: hoursMax + 1 }, (_, i) => i);
+    const minutes = Array.from({ length: 60 }, (_, i) => i);
+    const seconds = Array.from({ length: 60 }, (_, i) => i);
+
+    return (
+        <View style={styles.timerRow}>
+            <View style={styles.coverLayer} >
+                <View style={styles.upperFade}>
+                        <Picker
+                        selectedValue={h}
+                        style={{ width: WHEEL_WIDTH}}
+                        itemStyle={timerTextStyle}
+                        onValueChange={(v) => onChange(Number(v), m, s)}
+                    >
+                        {hours.map((v) => (
+                            <Picker.Item key={`h${v}`} label={String(v).padStart(2, "0")} value={v} />
+                        ))}
+                    </Picker>
+                </View>
+            </View>
+
+            <View style={styles.colonWrap}><Text style={colonStyle}>:</Text></View>
+
+            <View style={styles.coverLayer} >
+                <View style={styles.upperFade}>
+                    <Picker
+                        selectedValue={m}
+                        style={{ width: WHEEL_WIDTH}}
+                        itemStyle={timerTextStyle}
+                        onValueChange={(v) => onChange(h, Number(v), s)}
+                    >
+                        {minutes.map((v) => (
+                            <Picker.Item key={`m${v}`} label={String(v).padStart(2, "0")} value={v} />
+                        ))}
+                    </Picker>
+                </View>
+            </View>
+
+            <View style={styles.colonWrap}><Text style={colonStyle}>:</Text></View>
+
+            <View style={styles.coverLayer} >
+                <View style={styles.upperFade}>
+                    <Picker
+                        selectedValue={s}
+                        style={{ width: WHEEL_WIDTH }}
+                        itemStyle={timerTextStyle}
+                        onValueChange={(v) => onChange(h, m, Number(v))}
+                    >
+                        {seconds.map((v) => (
+                            <Picker.Item key={`s${v}`} label={String(v).padStart(2, "0")} value={v} />
+                        ))}
+                    </Picker>
+                </View>
+            </View>
+        </View>
+    );
+}
+
+const UP_MOVE = (250 - PICKER_HEIGHT) / 2;
+const styles = StyleSheet.create({
+    timerRow: {
+        width: "100%",
+        flexDirection: "row",
+        justifyContent: "center",
+        alignItems: "center",
+        paddingTop: 4,
+        paddingHorizontal: 28,
+        maxWidth: SCREEN_W - 56
+    },
+    // define hidden area
+    coverLayer: {
+        overflow: 'hidden',
+        height: PICKER_HEIGHT - UP_MOVE / 2 - 10,
+    },
+    // move up the picker
+    upperFade: {
+        transform: [{ translateY: -UP_MOVE }],
+    },
+    colonWrap: {
+        justifyContent: "center",
+        alignItems: "center",
+        paddingBottom: DIGIT_FONT_SIZE / 2 - 8,
+    }
+});

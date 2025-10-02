@@ -1,10 +1,10 @@
-import Screen from "@/shared/components/Screen";
+import SafeScreen from "@/shared/components/SafeScreen";
 import {Text, View} from "react-native";
 
 export default function Home() {
     return (
-        <Screen>
+        <SafeScreen>
             <Text>TODO</Text>
-        </Screen>
+        </SafeScreen>
     );
 }

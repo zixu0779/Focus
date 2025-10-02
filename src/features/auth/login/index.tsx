@@ -10,7 +10,8 @@ import {
 import { useNavigation } from "@react-navigation/native";
 import { signInWithEmail } from "@/shared/firebase";
 import { alertError, alertInfo } from "@/shared/ui/alerts";
-import Screen from "@/shared/components/Screen";
+import SafeScreen from "@/shared/components/SafeScreen";
+import {normalizeUsername} from "@/services";
 
 export default function LoginScreen() {
   const nav = useNavigation<any>();
@@ -47,10 +48,9 @@ export default function LoginScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: "#F7EFE3" }}>
-      <Screen style={styles.screen}>
+      <SafeScreen style={styles.screen}>
         <View style={styles.card}>
           <Text style={styles.title}>Login</Text>
-
           <View style={styles.fieldGroup}>
             <TextInput
               placeholder="Email Address"
@@ -88,15 +88,14 @@ export default function LoginScreen() {
               <Text style={styles.primaryBtnText}>Login</Text>
             )}
           </Pressable>
-
-          <View style={styles.footerRow}>
+            <View style={styles.footerRow}>
             <Text style={styles.footerText}>Don’t have an account? </Text>
             <Pressable onPress={() => nav.navigate("Register")}>
               <Text style={styles.footerLink}>Create account</Text>
             </Pressable>
           </View>
         </View>
-      </Screen>
+      </SafeScreen>
     </View>
   );
 }
