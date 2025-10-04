@@ -7,7 +7,7 @@ import {
     getIdToken,
     type User,
 } from "firebase/auth";
-import { auth } from "./index";
+import { auth } from "@/shared/firebase/core";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const RESEND_KEY = (uid: string) => `verify:lastSent:${uid}`;

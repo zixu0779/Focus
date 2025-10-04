@@ -37,12 +37,26 @@ export type MembershipDoc = {
     lastActiveAt?: Timestamp | null;
 };
 
-export type TimerMode = 'idle' | 'focus' | 'challenge';
+export type RunState = "running" | "paused";
 
 export interface TimerDoc {
-    mode: TimerMode;
-    startAt: number;
-    durationMs: number;
-    phaseEndsAt: number;
-    challengeText?: string;
+    summaryId: string;
+    mode: 'idle' | 'focus' | 'challenge';
+    runState: RunState;
+    recentStartAt: number | null;
+    targetDurMs: number;
+    accumulatedMs: number;
+
+    phaseUid: string;
+    closedAt?: number | null;
+    challengeText?: string | null;
+}
+
+export interface SessionSummary {
+    sessionId: string;
+    startedAt: number;
+    finishedAt?: number;
+    focusTotalMs: number;
+    challengesDone: number;
+    pointsEarned: number;
 }

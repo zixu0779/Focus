@@ -11,8 +11,8 @@ import { useNavigation } from "@react-navigation/native";
 import { alertError, alertInfo } from "@/shared/ui/alerts";
 import { signUpWithEmail } from "@/shared/firebase";
 import SafeScreen from "@/shared/components/SafeScreen";
-import { validateUsername } from "@/shared/utils/validators";
-import { claimUsername, normalizeUsername, updateNickName } from "@/services";
+import {normalizeUsername, validateUsername} from "@/shared/utils/validators";
+import { claimUsername, updateNickName } from "@/services";
 import { User, deleteUser } from "firebase/auth";
 
 export default function SignUpScreen() {

@@ -4,7 +4,7 @@ import {
 } from "firebase/firestore";
 import { auth, db } from "@/shared/firebase";
 import {GroupDoc, MembershipDoc, WithId} from "@/shared/types/models";
-import {membershipDocRef, membershipsRef} from "@/services";
+import {membershipDocRef, membershipsRef} from "@/services/memberships";
 
 export const groupsRef = () => collection(db, "groups");
 

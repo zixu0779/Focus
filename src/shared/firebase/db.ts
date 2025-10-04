@@ -1,3 +1,2 @@
-import { db } from "./index";
-export { db };
+import { db } from "@/shared/firebase/core";
 // CRUD

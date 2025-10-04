@@ -1,8 +1,9 @@
-import React from "react";
+import React, {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import { Platform, Text, View, StyleSheet, Dimensions } from "react-native";
 import type { TextStyle } from "react-native";
 import { Picker } from "@react-native-picker/picker";
 import {fontWeights} from "@/shared/styles/themes";
+import type {RunState} from "@/shared/types/models";
 
 const DIGIT_FONT_FAMILY = Platform.OS === "android" ? "monospace" : undefined;
 const DIGIT_FONT_SIZE = Platform.select({ ios: 32, android: undefined, default: 38 })!;
@@ -26,8 +27,83 @@ const SCREEN_W = Dimensions.get("window").width;
 const WHEEL_WIDTH = DIGIT_FONT_SIZE * 1.2 + 66;
 const PICKER_HEIGHT = DIGIT_FONT_SIZE * 2.5 + 80;
 
-export function TimerText({ hms: { h, m, s } }: { hms: { h: string; m: string; s: string }
-}) {
+export interface CountdownSource {
+    targetMs: number;
+    accumMs: number;
+    runState: RunState;
+    recentStartAt: number | null;
+}
+
+export interface CountdownOptions {
+    onDone?: () => void;
+}
+
+export function usePreciseCountdown(
+    src: CountdownSource,
+    opts: CountdownOptions = {}
+) {
+    const genRef = useRef(0);
+    const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const doneRef = useRef(false);
+    const [version, setVersion] = useState(0);
+
+    const clear = useCallback(() => {
+        if (timerRef.current) {
+            clearTimeout(timerRef.current);
+            timerRef.current = null;
+        }
+    }, []);
+
+    const getRemainMs = useCallback(
+        (now: number) => {
+            const runningMs =
+                src.runState === "running" && src.recentStartAt
+                    ? Math.max(0, now - src.recentStartAt)
+                    : 0;
+            return Math.max(0, src.targetMs - (src.accumMs + runningMs));
+        },
+        [src.accumMs, src.recentStartAt, src.runState, src.targetMs]
+    );
+
+    const schedule = useCallback(() => {
+        const gen = ++genRef.current;
+        const now = Date.now();
+        const remain = getRemainMs(now);
+
+        if (remain <= 0) {
+            if (!doneRef.current) {
+                doneRef.current = true;
+                opts.onDone?.();
+            }
+            return;
+        }
+
+        const delay = remain % 1000 || 1000;
+        timerRef.current = setTimeout(() => {
+            if (genRef.current !== gen) return;
+            setVersion((v) => v + 1);
+        }, delay);
+    }, [getRemainMs, opts.onDone]);
+
+    useEffect(() => {
+        clear();
+        doneRef.current = false;
+
+        if (src.runState === "running") {
+            schedule();
+        }
+
+        return clear;
+    }, [src.runState, src.accumMs, src.recentStartAt, src.targetMs, schedule, clear, version]);
+
+    const remainMs = useMemo(() => getRemainMs(Date.now()), [getRemainMs, version, src.runState]);
+    const displaySec = useMemo(() => Math.ceil(remainMs / 1000), [remainMs]);
+
+    return { remainMs, displaySec, clear };
+}
+
+export function TimerText({ hms: { h, m, s } }:
+                          { hms: { h: string; m: string; s: string } }) {
     return (
         <Text>
             <Text style={timerTextStyle}>{h}</Text>

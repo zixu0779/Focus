@@ -11,7 +11,6 @@ import { useNavigation } from "@react-navigation/native";
 import { signInWithEmail } from "@/shared/firebase";
 import { alertError, alertInfo } from "@/shared/ui/alerts";
 import SafeScreen from "@/shared/components/SafeScreen";
-import {normalizeUsername} from "@/services";
 
 export default function LoginScreen() {
   const nav = useNavigation<any>();
