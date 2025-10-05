@@ -86,11 +86,10 @@ export default function SessionScreenRefactored() {
         return () => sub.remove();
     }, []);
 
-    // firestore session doc
+    // session state
     const [session, setSession] = useState<TimerDoc | null>(null);
     const [starting, setStarting] = useState(false);
     const [ending, setEnding] = useState(false);
-    const [challengeDraft, setChallengeDraft] = useState<string | null>(null);
 
     // summaryId tracking
     const summaryIdRef = useRef<string | null>(null);
@@ -102,6 +101,10 @@ export default function SessionScreenRefactored() {
     const [challengeH, setChallengeH] = useState(0);
     const [challengeM, setChallengeM] = useState(0);
     const [challengeS, setChallengeS] = useState(0);
+
+    // paused states
+    const focusPaused = session?.mode === "focus" && session?.runState === "paused";
+    const challengePaused = session?.mode === "challenge" && session?.runState === "paused";
 
     // local stats tracking
     const [sumFocusMs, setSumFocusMs] = useState(0);
@@ -375,8 +378,13 @@ export default function SessionScreenRefactored() {
         }
     }
 
+    function gotoGroupSetup() {
+        const durationSec = focusH * 3600 + focusM * 60 + focusS;
+        navigation.navigate("GroupSessionSetup", { durationSec });
+    }
+
     // -------------------- countdown --------------------
-    const { remainMs, displaySec, clear: countdownClear } = usePreciseCountdown(
+    const { remainMs, clear: countdownClear } = usePreciseCountdown(
         {
             targetMs: session?.targetDurMs ?? 0,
             accumMs: session?.accumulatedMs ?? 0,
@@ -436,14 +444,18 @@ export default function SessionScreenRefactored() {
                     ? "Quiet the noise"
                     : undefined;
 
+    // challenge text tracking
+    const [challengeDraft, setChallengeDraft] = useState<string | null>(null);
     const challengeText = useMemo(() => {
         if (stage === "challenge_setup") return challengeDraft ?? "";
         if (stage === "challenge_running") return session?.challengeText;
         return undefined;
     }, [stage, challengeDraft, session?.challengeText]);
 
-    const focusPaused = session?.mode === "focus" && session?.runState === "paused";
-    const challengePaused = session?.mode === "challenge" && session?.runState === "paused";
+    // auto pick challenge when landing challenge_setup
+    useEffect(() => {
+        if (stage === "challenge_setup" && !challengeDraft) setChallengeDraft(pickChallenge());
+    }, [stage, challengeDraft]);
 
     // -------------------- render helpers --------------------
     const renderRunningButtons = () => {
@@ -467,7 +479,7 @@ export default function SessionScreenRefactored() {
         return null;
     };
 
-    function renderInfoCard() {
+    const renderInfoCard = () => {
         if (stage === "session_setup") {
             return (
                 <View style={styles.card}>
@@ -506,17 +518,94 @@ export default function SessionScreenRefactored() {
             );
         }
         return null;
-    }
+    };
 
-    function gotoGroupSetup() {
-        const durationSec = focusH * 3600 + focusM * 60 + focusS;
-        navigation.navigate("GroupSessionSetup", { durationSec });
-    }
+    const renderDurationPickers = () => {
+        if (stage === "challenge_setup") {
+            return (
+                <>
+                    <Text style={styles.durationPickerTitle}>⏰Set Challenge Time</Text>
+                    <DurationPicker
+                        h={challengeH} m={challengeM} s={challengeS}
+                        onChange={(h, m, s) => { setChallengeH(h); setChallengeM(m); setChallengeS(s); }}
+                    />
+                </>
+            );
+        }
+        if (stage === "session_setup" || stage === "focus_setup") {
+            return (
+                <>
+                    <Text style={styles.durationPickerTitle}>⏰Set Focus Time</Text>
+                    <DurationPicker
+                        h={focusH} m={focusM} s={focusS}
+                        onChange={(h, m, s) => { setFocusH(h); setFocusM(m); setFocusS(s); }}
+                    />
+                </>
+            );
+        }
+    };
 
-    // auto pick challenge when landing challenge_setup
-    useEffect(() => {
-        if (stage === "challenge_setup" && !challengeDraft) setChallengeDraft(pickChallenge());
-    }, [stage, challengeDraft]);
+    const renderSetupButtons = () => {
+        if (stage === "session_setup") {
+            return (
+                <View style={styles.ctaRow}>
+                    <AppButton
+                        label={starting ? "Starting..." : "Start Solo"}
+                        onPress={async () => {
+                            try {
+                                setStarting(true);
+                                const totalMs = (focusH * 3600 + focusM * 60 + focusS) * 1000;
+                                await beginPhase("focus", totalMs);
+                            } finally {
+                                setStarting(false);
+                            }
+                        }}
+                        loading={starting}
+                    />
+                    <AppButton label={"Start Group"} onPress={gotoGroupSetup} />
+                    <AppButton label={"Schedule"} disabled />
+                </View>
+            );
+        }
+        if (stage === "focus_setup") {
+            return (
+                <View style={styles.ctaRow}>
+                    <AppButton
+                        label={starting ? "Starting..." : "Start Focus"}
+                        onPress={async () => {
+                            try {
+                                setStarting(true);
+                                const totalMs = (focusH * 3600 + focusM * 60 + focusS) * 1000;
+                                await beginPhase("focus", totalMs);
+                            } finally {
+                                setStarting(false);
+                            }
+                        }}
+                        loading={starting}
+                    />
+                    <AppButton label={"End Session"} onPress={endSession} loading={ending} />
+                </View>
+            );
+        }
+        if (stage === "challenge_setup") {
+            return (
+                <View style={styles.ctaRow}>
+                    <AppButton
+                        label={"Start Challenge"}
+                        onPress={async () => {
+                            const totalMs = (challengeH * 3600 + challengeM * 60 + challengeS) * 1000;
+                            const text = challengeDraft ?? pickChallenge();
+                            setChallengeDraft(null);
+                            await beginPhase("challenge", totalMs, text);
+                        }}
+                    />
+                    <AppButton label={"Skip Challenge"} onPress={skipChallenge} />
+                    <AppButton label={"End Session"} onPress={endSession} loading={ending} />
+                </View>
+            );
+        }
+        return null;
+    };
 
     // -------------------- render --------------------
     return (
@@ -531,85 +620,10 @@ export default function SessionScreenRefactored() {
                     </View>
 
                     <View style={styles.pageItemContainer}>
-                        {/* Duration pickers */}
-                        {stage === "challenge_setup" ? (
-                            <>
-                                <Text style={styles.durationPickerTitle}>⏰Set Challenge Time</Text>
-                                <DurationPicker
-                                    h={challengeH} m={challengeM} s={challengeS}
-                                    onChange={(h, m, s) => {
-                                        setChallengeH(h);setChallengeM(m);setChallengeS(s);
-                                    }}
-                                />
-                            </>
-                        ) : (
-                            <>
-                                <Text style={styles.durationPickerTitle}>⏰Set Focus Time</Text>
-                                <DurationPicker
-                                    h={focusH} m={focusM} s={focusS}
-                                    onChange={(h, m, s) => {
-                                        setFocusH(h);setFocusM(m);setFocusS(s);
-                                    }}
-                                />
-                            </>
-                        )}
-
+                        {renderDurationPickers()}
                         <View style={styles.divider} />
-
-                        {/* Info Card */}
                         {renderInfoCard()}
-
-                        {/* Buttons by setup stage */}
-                        {stage === "session_setup" ? (
-                            <View style={styles.ctaRow}>
-                                <AppButton
-                                    label={starting ? "Starting..." : "Start Solo"}
-                                    onPress={async () => {
-                                        try {
-                                            setStarting(true);
-                                            const totalMs = (focusH * 3600 + focusM * 60 + focusS) * 1000;
-                                            await beginPhase("focus", totalMs);
-                                        } finally {
-                                            setStarting(false);
-                                        }
-                                    }}
-                                    loading={starting}
-                                />
-                                <AppButton label={"Start Group"} onPress={gotoGroupSetup} />
-                                <AppButton label={"Schedule"} disabled />
-                            </View>
-                        ) : stage === "focus_setup" ? (
-                            <View style={styles.ctaRow}>
-                                <AppButton
-                                    label={starting ? "Starting..." : "Start Focus"}
-                                    onPress={async () => {
-                                        try {
-                                            setStarting(true);
-                                            const totalMs = (focusH * 3600 + focusM * 60 + focusS) * 1000;
-                                            await beginPhase("focus", totalMs);
-                                        } finally {
-                                            setStarting(false);
-                                        }
-                                    }}
-                                    loading={starting}
-                                />
-                                <AppButton label={"End Session"} onPress={endSession} loading={ending} />
-                            </View>
-                        ) : (
-                            <View style={styles.ctaRow}>
-                                <AppButton
-                                    label={"Start Challenge"}
-                                    onPress={() => {
-                                        const totalMs = (challengeH * 3600 + challengeM * 60 + challengeS) * 1000;
-                                        const text = challengeDraft ?? pickChallenge();
-                                        setChallengeDraft(null);
-                                        beginPhase("challenge", totalMs, text);
-                                    }}
-                                />
-                                <AppButton label={"Skip Challenge"} onPress={skipChallenge} />
-                                <AppButton label={"End Session"} onPress={endSession} loading={ending} />
-                            </View>
-                        )}
+                        {renderSetupButtons()}
                     </View>
                 </>
             ) : (
