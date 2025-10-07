@@ -31,7 +31,7 @@ const genId = () => Math.random().toString(36).slice(2) + Date.now().toString(36
 
 const pad2 = (n: number) => (n < 10 ? `0${n}` : String(n));
 function splitSeconds(ms: number) {
-    const sec = Math.max(0, Math.floor(ms / 1000));
+    const sec = Math.max(0, Math.ceil(ms / 1000));
     const h = Math.floor(sec / 3600);
     const m = Math.floor((sec % 3600) / 60);
     const s = sec % 60;
@@ -59,7 +59,7 @@ function calcRemainMs(data: TimerDoc | null, now: number) {
 
 function computeStageByRemain(s: TimerDoc | null, remainMs: number): Stage {
     if (!s) return "session_setup";
-    const ended = Boolean(s.closedAt) || remainMs <= 0;
+    const ended = Boolean(s.closedAt);
     if (s.mode === "focus") return ended ? "challenge_setup" : "focus_running";
     if (s.mode === "challenge") return ended ? "focus_setup" : "challenge_running";
     return "focus_setup";
@@ -279,18 +279,9 @@ export default function SessionScreenRefactored() {
                 cur.runState === "running" && cur.recentStartAt ? Math.max(0, now - cur.recentStartAt) : 0;
             const newAccum = Math.min(cur.targetDurMs, (cur.accumulatedMs || 0) + elapsed);
 
-            tx.update(sessRef, {
-                runState: "paused",
-                recentStartAt: null,
-                accumulatedMs: newAccum,
-                closedAt: now,
-            });
-
             let pts = 0;
-            if (cur.mode === "focus") {
-                tx.update(summaryRef, { focusTotalMs: increment(newAccum) });
-            } else {
-                const cid = (cur as any).challengeId as string | undefined;
+            if (cur.mode !== "focus") {
+                const cid = (cur as any).challengeId as string | null | undefined;
                 if (cid) {
                     const chRef = doc(db, "challenge_pool", cid);
                     const chSnap = await tx.get(chRef);
@@ -300,6 +291,18 @@ export default function SessionScreenRefactored() {
                         if (Number.isFinite(p)) pts = p;
                     }
                 }
+            }
+
+            tx.update(sessRef, {
+                runState: "paused",
+                recentStartAt: null,
+                accumulatedMs: newAccum,
+                closedAt: now,
+            });
+
+            if (cur.mode === "focus") {
+                tx.update(summaryRef, { focusTotalMs: increment(newAccum) });
+            } else {
                 tx.update(summaryRef, { challengesDone: increment(1), pointsEarned: increment(pts) } as any);
             }
 
@@ -372,6 +375,7 @@ export default function SessionScreenRefactored() {
     async function closePhaseAndCommit() {
         if (!session) return;
         try {
+            if (doneTimerRef.current) { clearTimeout(doneTimerRef.current); doneTimerRef.current = null; }
             countdownClear();
             await clearScheduledNotification();
             await safeCommitPhase(session);
@@ -425,6 +429,15 @@ export default function SessionScreenRefactored() {
     }
 
     // ---------------- countdown ----------------
+    const doneTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    useEffect(() => {
+        return () => {
+            if (doneTimerRef.current) {
+                clearTimeout(doneTimerRef.current);
+                doneTimerRef.current = null;
+            }
+        };
+    }, [(session as any)?.phaseUid]);
     const { remainMs, clear: countdownClear } = usePreciseCountdown(
         {
             targetMs: session?.targetDurMs ?? 0,
@@ -435,22 +448,25 @@ export default function SessionScreenRefactored() {
         {
             onDone: async () => {
                 if (!session) return;
-                try {
-                    await clearScheduledNotification();
-                    await safeCommitPhase(session);
-
-                    if (!isFocused || !appActive) {
-                        try { await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } catch {}
-                        try {
-                            await showLocalNotificationNow(
-                                "Time’s up",
-                                session.mode === "focus"
-                                    ? "Focus finished. Ready for a quick challenge?"
-                                    : "Challenge finished. Start a new focus session?"
-                            );
-                        } catch {}
-                    }
-                } catch (e) {}
+                // Delay 1s at 0s before committing
+                if (doneTimerRef.current) { clearTimeout(doneTimerRef.current); doneTimerRef.current = null; }
+                doneTimerRef.current = setTimeout(async () => {
+                    try {
+                        await clearScheduledNotification();
+                        await safeCommitPhase(session);
+                        if (!isFocused || !appActive) {
+                            try { await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } catch {}
+                            try {
+                                await showLocalNotificationNow(
+                                    "Time’s up",
+                                    session.mode === "focus"
+                                        ? "Focus finished. Ready for a quick challenge?"
+                                        : "Challenge finished. Start a new focus session?"
+                                );
+                            } catch {}
+                        }
+                    } catch (e) {}
+                }, 1000);
             },
         }
     );
@@ -471,15 +487,15 @@ export default function SessionScreenRefactored() {
     }, [stage, challengeCandidate, (session as any)?.challengeId, cid2Challenge]);
     // auto pick challenge candidate when entering challenge_setup
     useEffect(() => {
-        if (stage === "challenge_setup" && !challengeCandidate) {
-            const ids = (subpool && subpool.length ? subpool : pool.map((c) => c.challengeId));
-            if (ids.length) {
-                const cid = ids[Math.floor(Math.random() * ids.length)];
+        if (stage === "challenge_setup") {
+            if ((subpool?.length ?? 0) > 0 && !challengeCandidate) {
+                const cid = subpool[Math.floor(Math.random() * subpool.length)];
                 const ch = cid2Challenge.get(cid) || null;
                 if (ch) setChallengeCandidate(ch);
             }
+        } else {
+            setChallengeCandidate(null);
         }
-        if (stage !== "challenge_setup") setChallengeCandidate(null);
     }, [stage, subpool, pool, cid2Challenge, challengeCandidate]);
 
     // ---------------- UI derived texts ----------------
@@ -584,12 +600,19 @@ export default function SessionScreenRefactored() {
             );
         }
         if (stage === "challenge_setup") {
-            const text = challengeText || "";
+            const noPresetMsg = "No preset challenges were selected for this session.";
+            const hasCandidate = Boolean(challengeCandidate);
             return (
                 <View style={styles.card}>
                     <Text style={styles.cardHeader}>Challenge</Text>
-                    <Text style={styles.cardChallengeContent}>{text}</Text>
-                    <Text style={styles.cardChallengePoints}>+10 pts on completion</Text>
+                    {hasCandidate ? (
+                        <>
+                            <Text style={styles.cardChallengeContent}>{challengeCandidate!.challengeText}</Text>
+                            <Text style={styles.cardChallengePoints}>{`+${challengeCandidate!.points} pts on completion`}</Text>
+                        </>
+                    ) : (
+                        <Text style={styles.cardChallengeContent}>{noPresetMsg}</Text>
+                    )}
                 </View>
             );
         }
@@ -698,10 +721,9 @@ export default function SessionScreenRefactored() {
                         label={"Start Challenge"}
                         onPress={async () => {
                             const totalMs = (challengeH * 3600 + challengeM * 60 + challengeS) * 1000;
-                            const ch = challengeCandidate;
-                            if (!ch) return;
+                            const cid = challengeCandidate ? challengeCandidate.challengeId : null;
                             setChallengeCandidate(null);
-                            await beginPhase("challenge", totalMs, ch.challengeId);
+                            await beginPhase("challenge", totalMs, cid);
                         }}
                     />
                     <AppButton label={"Skip Challenge"} onPress={skipChallenge} />
