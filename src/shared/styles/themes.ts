@@ -3,6 +3,7 @@ export const colors = {
     focused: "#FF8A11",
     primary: "#694928",
     btnFocused: "#5b4024",
+    lightDivider: "#c0c0c0",
 };
 
 // Font weights for SF Pro (aligns with hi-fi prototypes)

@@ -49,7 +49,7 @@ export interface TimerDoc {
 
     phaseUid: string;
     closedAt?: number | null;
-    challengeText?: string | null;
+    challengeId?: string | null;
 }
 
 export interface SessionSummary {
@@ -59,4 +59,11 @@ export interface SessionSummary {
     focusTotalMs: number;
     challengesDone: number;
     pointsEarned: number;
+    challengeSubpool: string[];
+}
+
+export interface ChallengePool {
+    challengeId: string;
+    challengeText: string;
+    points: number
 }

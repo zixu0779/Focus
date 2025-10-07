@@ -56,6 +56,12 @@ export const baseStyles = StyleSheet.create({
         backgroundColor: colors.primary,
         marginVertical: 16
     },
+    lightDivider: {
+        height: 1,
+        width: "100%",
+        backgroundColor: colors.lightDivider,
+        marginVertical: 4,
+    },
 
     // white card style
     card: {

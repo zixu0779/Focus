@@ -21,6 +21,23 @@ const styles = StyleSheet.create({
     ctaLabel: { color: "#fff", fontWeight: "700" },
     ctaBtnPressed: {backgroundColor: colors.btnFocused},
 
+    // Challenge picker card
+    challengePickerRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginVertical: 8,
+        marginHorizontal: 0,
+        textAlign: "justify",
+        textAlignVertical: "center",
+        height: 50,
+    },
+    challengePickerRowText: {
+        flex: 1,
+        fontSize: 18,
+        fontWeight: fontWeights.regular,
+        marginLeft: 12
+    },
+
     // Challenge card
     cardChallengeContent: {
         fontSize: 20,

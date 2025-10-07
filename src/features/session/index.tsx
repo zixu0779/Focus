@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AppState, AppStateStatus, Button, Text, View } from "react-native";
+import {AppState, AppStateStatus, Button, ScrollView, Text, TouchableOpacity, View} from "react-native";
 import { useIsFocused, useNavigation } from "@react-navigation/native";
 import * as Haptics from "expo-haptics";
 import { auth, db } from "@/shared/firebase";
-import { deleteDoc, doc, increment, onSnapshot, setDoc, updateDoc, runTransaction } from "firebase/firestore";
-import type {TimerDoc, SessionSummary} from "@/shared/types/models";
+import {deleteDoc, doc, increment, onSnapshot, setDoc, updateDoc, runTransaction, collection} from "firebase/firestore";
+import {TimerDoc, SessionSummary, ChallengePool} from "@/shared/types/models";
 import { alertError } from "@/shared/ui/alerts";
 import {
     cancelOurScheduledPhaseEndNotifications,
@@ -15,8 +15,10 @@ import {
 import {DurationPicker, TimerText, usePreciseCountdown} from "@/shared/components/TimerComponents";
 import { sessionStyles as styles } from "@/shared/styles/SessionStyle";
 import AppButton from "@/shared/components/AppButton";
+import {DEFAULT_CHALLENGES} from "@/shared/constants";
+import AppCheckBox from "@/shared/components/AppCheckBox";
 
-// -------------------- types --------------------
+// ---------------- types ----------------
 export type Stage =
     | "session_setup"
     | "focus_setup"
@@ -24,7 +26,7 @@ export type Stage =
     | "challenge_setup"
     | "challenge_running";
 
-// -------------------- utils --------------------
+// ---------------- utils ----------------
 const genId = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
 
 const pad2 = (n: number) => (n < 10 ? `0${n}` : String(n));
@@ -70,7 +72,7 @@ const CHALLENGES = [
 ];
 const pickChallenge = () => CHALLENGES[Math.floor(Math.random() * CHALLENGES.length)];
 
-// -------------------- component --------------------
+// ---------------- component ----------------
 export default function SessionScreenRefactored() {
     const navigation = useNavigation<any>();
     const isFocused = useIsFocused();
@@ -110,6 +112,16 @@ export default function SessionScreenRefactored() {
     const [sumFocusMs, setSumFocusMs] = useState(0);
     const [sumChallenges, setSumChallenges] = useState(0);
     const [sumPoints, setSumPoints] = useState(0);
+
+    // challenge pool and selected subpool
+    const [pool, setPool] = useState<ChallengePool[]>(DEFAULT_CHALLENGES);
+    const [subpool, setSubpool] = useState<string[]>([]);
+    const [selectedCIds, setSelectedCIds] = useState<Set<string>>(new Set());
+    const cid2Challenge = useMemo(() => {
+        const m = new Map<string, ChallengePool>();
+        for (const c of pool) m.set(c.challengeId, c);
+        return m;
+    }, [pool]);
 
     // phase commit locking
     const committingRef = useRef(false);
@@ -202,15 +214,32 @@ export default function SessionScreenRefactored() {
                 setSumFocusMs(sum.focusTotalMs ?? 0);
                 setSumChallenges(sum.challengesDone ?? 0);
                 setSumPoints(sum.pointsEarned ?? 0);
+                setSubpool((sum as any).challengeSubpool ?? []);
             } else {
-                setSumFocusMs(0);
-                setSumChallenges(0);
-                setSumPoints(0);
+                setSumFocusMs(0); setSumChallenges(0); setSumPoints(0); setSubpool([]);
             }
         });
     }, [session?.summaryId]);
 
-    // -------------------- generic phase operations --------------------
+    // subscribe firebase challenge pool
+    useEffect(() => {
+        try {
+            const ref = collection(db, "challenge_pool");
+            return onSnapshot(ref, (snap) => {
+                const items: ChallengePool[] = snap.docs.map((d) => {
+                    const data = d.data() as any;
+                    return {
+                        challengeId: d.id,
+                        challengeText: String(data?.challengeText ?? ""),
+                        points: Number(data?.points ?? 0)
+                    } as ChallengePool;
+                });
+                if (items.length) setPool(items);
+            });
+        } catch {}
+    }, []);
+
+    // ---------------- generic phase operations ----------------
     async function ensureSummary() {
         const u = auth.currentUser!;
         let sid = summaryIdRef.current ?? session?.summaryId ?? null;
@@ -257,10 +286,21 @@ export default function SessionScreenRefactored() {
                 closedAt: now,
             });
 
+            let pts = 0;
             if (cur.mode === "focus") {
                 tx.update(summaryRef, { focusTotalMs: increment(newAccum) });
             } else {
-                tx.update(summaryRef, { challengesDone: increment(1), pointsEarned: increment(10) });
+                const cid = (cur as any).challengeId as string | undefined;
+                if (cid) {
+                    const chRef = doc(db, "challenge_pool", cid);
+                    const chSnap = await tx.get(chRef);
+                    if (chSnap.exists()) {
+                        const data = chSnap.data() as any;
+                        const p = Number(data?.points);
+                        if (Number.isFinite(p)) pts = p;
+                    }
+                }
+                tx.update(summaryRef, { challengesDone: increment(1), pointsEarned: increment(pts) } as any);
             }
 
             tx.set(commitRef, {
@@ -268,11 +308,12 @@ export default function SessionScreenRefactored() {
                 ms: newAccum,
                 mode: cur.mode,
                 committedAt: now,
-            });
+                points: pts,
+            } as any);
         });
     }
 
-    async function beginPhase(mode: "focus" | "challenge", totalMs: number, challengeText?: string | null) {
+    async function beginPhase(mode: "focus" | "challenge", totalMs: number, challengeId?: string | null) {
         try {
             await ensureSummary();
             await clearScheduledNotification();
@@ -286,7 +327,7 @@ export default function SessionScreenRefactored() {
                 accumulatedMs: 0,
                 phaseUid: genId(),
                 closedAt: null,
-                challengeText: mode === "challenge" ? (challengeText ?? null) : null,
+                challengeId: mode === "challenge" ? (challengeId ?? null) : null,
             } as TimerDoc);
             try { await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); } catch {}
         } catch (e: any) {
@@ -383,7 +424,7 @@ export default function SessionScreenRefactored() {
         navigation.navigate("GroupSessionSetup", { durationSec });
     }
 
-    // -------------------- countdown --------------------
+    // ---------------- countdown ----------------
     const { remainMs, clear: countdownClear } = usePreciseCountdown(
         {
             targetMs: session?.targetDurMs ?? 0,
@@ -414,11 +455,34 @@ export default function SessionScreenRefactored() {
         }
     );
 
-    // -------------------- derived --------------------
+    // ---------------- derived states ----------------
     const stage = useMemo(() => computeStageByRemain(session, remainMs), [session, remainMs]);
     const hms = useMemo(() => formatHMS(remainMs), [remainMs]);
 
-    // --------------- UI derived texts ----------------
+    // ---------------- challenge & pool ----------------
+    const [challengeCandidate, setChallengeCandidate] = useState<ChallengePool | null>(null);
+    const challengeText = useMemo(() => {
+        if (stage === "challenge_setup") return challengeCandidate?.challengeText ?? "";
+        if (stage === "challenge_running") {
+            const cid = (session as any)?.challengeId ?? null;
+            if (cid) return cid2Challenge.get(cid)?.challengeText;
+        }
+        return undefined;
+    }, [stage, challengeCandidate, (session as any)?.challengeId, cid2Challenge]);
+    // auto pick challenge candidate when entering challenge_setup
+    useEffect(() => {
+        if (stage === "challenge_setup" && !challengeCandidate) {
+            const ids = (subpool && subpool.length ? subpool : pool.map((c) => c.challengeId));
+            if (ids.length) {
+                const cid = ids[Math.floor(Math.random() * ids.length)];
+                const ch = cid2Challenge.get(cid) || null;
+                if (ch) setChallengeCandidate(ch);
+            }
+        }
+        if (stage !== "challenge_setup") setChallengeCandidate(null);
+    }, [stage, subpool, pool, cid2Challenge, challengeCandidate]);
+
+    // ---------------- UI derived texts ----------------
     const title =
         stage === "session_setup"
             ? "New Session"
@@ -444,19 +508,6 @@ export default function SessionScreenRefactored() {
                     ? "Quiet the noise"
                     : undefined;
 
-    // challenge text tracking
-    const [challengeDraft, setChallengeDraft] = useState<string | null>(null);
-    const challengeText = useMemo(() => {
-        if (stage === "challenge_setup") return challengeDraft ?? "";
-        if (stage === "challenge_running") return session?.challengeText;
-        return undefined;
-    }, [stage, challengeDraft, session?.challengeText]);
-
-    // auto pick challenge when landing challenge_setup
-    useEffect(() => {
-        if (stage === "challenge_setup" && !challengeDraft) setChallengeDraft(pickChallenge());
-    }, [stage, challengeDraft]);
-
     // -------------------- render helpers --------------------
     const renderRunningButtons = () => {
         if (stage === "focus_running")
@@ -479,12 +530,56 @@ export default function SessionScreenRefactored() {
         return null;
     };
 
+    const renderChallengePicker = () => {
+        const allChecked = selectedCIds.size === pool.length && pool.length > 0;
+        return (
+            <>
+                <Text style={styles.cardHeader}>Choose your challenges</Text>
+                <View style={styles.lightDivider} />
+                <View style={{ height: 200}}>
+                    <ScrollView>
+                        {pool.map((c) => {
+                            const checked = selectedCIds.has(c.challengeId);
+                            return (
+                                <View key={c.challengeId} style={styles.challengePickerRow}>
+                                    <AppCheckBox
+                                        value={checked} size={28}
+                                        onValueChange={(v) => {
+                                            setSelectedCIds((prev) => {
+                                                const next = new Set(prev);
+                                                if (v) next.add(c.challengeId); else next.delete(c.challengeId);
+                                                return next;
+                                            });
+                                        }}
+                                    />
+                                    <Text style={styles.challengePickerRowText} numberOfLines={2}>{c.challengeText}</Text>
+                                    <Text style={{ width: 64, textAlign: 'right' }}>{c.points} pts</Text>
+                                </View>
+                            );
+                        })}
+                    </ScrollView>
+                </View>
+                <View style={{ marginTop: 8, flexDirection: 'row', alignItems: 'center' }}>
+                    <AppCheckBox
+                        value={allChecked} size={28}
+                        onValueChange={(v) => {
+                            setSelectedCIds(() => {
+                                if (!v) return new Set<string>();
+                                return new Set<string>(pool.map(p => p.challengeId));
+                            });
+                        }}
+                    />
+                    <Text style={{ marginLeft: 8 }}>Select All</Text>
+                </View>
+            </>
+        );
+    };
+
     const renderInfoCard = () => {
         if (stage === "session_setup") {
             return (
                 <View style={styles.card}>
-                    <Text style={styles.cardHeader}>Choose your challenges</Text>
-                    <View style={{ height: 140 }} />
+                    {renderChallengePicker()}
                 </View>
             );
         }
@@ -545,6 +640,14 @@ export default function SessionScreenRefactored() {
         }
     };
 
+    const persistSubpoolIfNeeded = useCallback(async () => {
+        const sid = await ensureSummary();
+        const u = auth.currentUser!;
+        await updateDoc(doc(db, "users", u.uid, "sessions", sid), {
+            challengeSubpool: Array.from(selectedCIds),
+        } as any);
+    }, [selectedCIds]);
+
     const renderSetupButtons = () => {
         if (stage === "session_setup") {
             return (
@@ -554,6 +657,7 @@ export default function SessionScreenRefactored() {
                         onPress={async () => {
                             try {
                                 setStarting(true);
+                                await persistSubpoolIfNeeded();
                                 const totalMs = (focusH * 3600 + focusM * 60 + focusS) * 1000;
                                 await beginPhase("focus", totalMs);
                             } finally {
@@ -594,9 +698,10 @@ export default function SessionScreenRefactored() {
                         label={"Start Challenge"}
                         onPress={async () => {
                             const totalMs = (challengeH * 3600 + challengeM * 60 + challengeS) * 1000;
-                            const text = challengeDraft ?? pickChallenge();
-                            setChallengeDraft(null);
-                            await beginPhase("challenge", totalMs, text);
+                            const ch = challengeCandidate;
+                            if (!ch) return;
+                            setChallengeCandidate(null);
+                            await beginPhase("challenge", totalMs, ch.challengeId);
                         }}
                     />
                     <AppButton label={"Skip Challenge"} onPress={skipChallenge} />
