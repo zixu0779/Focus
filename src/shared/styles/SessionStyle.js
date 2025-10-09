@@ -97,10 +97,35 @@ const styles = StyleSheet.create({
     },
 
     // Running phases
-    runningWrap: { alignItems: "center", padding: 16 },
-    runningTitle: { fontSize: 18, marginBottom: 8 },
-    runningChallengeWrap: { paddingHorizontal: 16, maxWidth: 520 },
-    runningChallengeText: { fontSize: 16 },
+    runningContainer: {
+        flex: 1,
+        position: 'relative'
+    },
+    runningTitle: {
+        fontSize: 48,
+        fontWeight: fontWeights.heavy,
+        color: colors.primary,
+        textAlign: "center",
+        paddingTop: 120,
+    },
+    runningCircle: {
+        position: 'absolute',
+        left: 0, right: 0,
+        alignItems: 'center',
+        justifyContent: 'center',
+        shadowColor: "#000",
+        shadowOpacity: 0.75,
+        shadowOffset: { width: 0, height: 4 },
+        shadowRadius: 4,
+        elevation: 4,
+    },
+    runningChallengeWrap: {
+        position: 'absolute',
+        left: 20, right: 20,
+    },
+    runningChallengeText: {
+        fontSize: 20
+    },
 });
 
 export const sessionStyles = { ...baseStyles, ...styles };

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {AppState, AppStateStatus, Button, ScrollView, Text, TouchableOpacity, View} from "react-native";
+import {AppState, AppStateStatus, Button, ScrollView, Text, StyleSheet , View} from "react-native";
 import { useIsFocused, useNavigation } from "@react-navigation/native";
 import * as Haptics from "expo-haptics";
 import { auth, db } from "@/shared/firebase";
@@ -12,11 +12,12 @@ import {
     scheduleLocalNotificationAt,
     showLocalNotificationNow,
 } from "@/shared/notifications";
-import {DurationPicker, TimerText, usePreciseCountdown} from "@/shared/components/TimerComponents";
+import {CircularTimer, DurationPicker, TimerText, usePreciseCountdown} from "@/shared/components/TimerComponents";
 import { sessionStyles as styles } from "@/shared/styles/SessionStyle";
 import AppButton from "@/shared/components/AppButton";
 import {DEFAULT_CHALLENGES} from "@/shared/constants";
 import AppCheckBox from "@/shared/components/AppCheckBox";
+import {ExpandableCard} from "@/shared/components/ExpandableCard";
 
 // ---------------- types ----------------
 export type Stage =
@@ -504,7 +505,7 @@ export default function SessionScreenRefactored() {
             ? "New Session"
             : stage === "focus_running" || stage === "focus_setup"
                 ? "Focus Time"
-                : "Break Time";
+                : "Challenge Time";
 
     const subtitle =
         stage === "session_setup"
@@ -531,25 +532,130 @@ export default function SessionScreenRefactored() {
     const [contentH, setContentH] = useState(0);
     const visibleInfoH = Math.max(0, ctaY - containerY - topBlockH);
     const canScroll = contentH > visibleInfoH;
+    const [runningBox, setRunningBox] = useState<{ y: number; h: number }>({ y: 0, h: 0 });
+    const [challengeCardTopY, setChallengeCardTopY] = useState(0);
+    const runningTitleBottomY = 180, challengeCardTop2CTA = 120;
 
-    const renderRunningButtons = () => {
-        if (stage === "focus_running")
-            return (
+    const renderCTAButtons = () => {
+        const wrapCta = (children: React.ReactNode) => (
+            <View style={styles.ctaStickyContainer}
+                  onLayout={(e) => {
+                      setCtaY(e.nativeEvent.layout.y);
+                  }}>
+                <View style={styles.ctaRow}>{children}</View>
+            </View>
+        );
+
+        if (stage === "focus_running") {
+            return wrapCta(
                 <>
-                    <Button title={focusPaused ? "Resume" : "Pause"} onPress={focusPaused ? resumePhase : pausePhase} />
-                    <Button title="Stop Focus" onPress={closePhaseAndCommit} />
-                    <Button title={ending ? "Ending Session..." : "End Session"} onPress={endSession} disabled={ending} />
+                    <View style={styles.btnCell}>
+                        <AppButton label={focusPaused ? "Resume" : "Pause"}
+                                   onPress={focusPaused ? resumePhase : pausePhase}/>
+                    </View>
+                    <View style={styles.btnCell}>
+                        <AppButton label="End Focus" onPress={closePhaseAndCommit}/>
+                    </View>
+                    <View style={styles.btnCell}>
+                        <AppButton label={ending ? "Ending Session..." : "End Session"} onPress={endSession}
+                                   loading={ending}/>
+                    </View>
                 </>
             );
-        if (stage === "challenge_running")
-            return (
+        }
+        if (stage === "challenge_running") {
+            return wrapCta(
                 <>
-                    <Button title={challengePaused ? "Resume" : "Pause"} onPress={challengePaused ? resumePhase : pausePhase} />
-                    <Button title="Skip Challenge" onPress={skipChallenge} />
-                    <Button title="Challenge Finished" onPress={closePhaseAndCommit} />
-                    <Button title={ending ? "Ending Session..." : "End Session"} onPress={endSession} disabled={ending} />
+                    <View style={styles.btnCell}>
+                        <AppButton label={challengePaused ? "Resume" : "Pause"}
+                                   onPress={challengePaused ? resumePhase : pausePhase}/>
+                    </View>
+                    <View style={styles.btnCell}>
+                        <AppButton label="Skip Challenge" onPress={skipChallenge}/>
+                    </View>
+                    <View style={styles.btnCell}>
+                        <AppButton label="Challenge Finished" onPress={closePhaseAndCommit}/>
+                    </View>
+                    <View style={styles.btnCell}>
+                        <AppButton label={ending ? "Ending Session..." : "End Session"} onPress={endSession}
+                                   loading={ending}/>
+                    </View>
                 </>
             );
+        }
+        if (stage === "session_setup") {
+            return wrapCta(
+                <>
+                    <View style={styles.btnCell}>
+                        <AppButton
+                            label={"Start Solo"} loading={starting}
+                            onPress={async () => {
+                                try {
+                                    setStarting(true);
+                                    await persistSubpoolIfNeeded();
+                                    const totalMs = (focusH * 3600 + focusM * 60 + focusS) * 1000;
+                                    await beginPhase("focus", totalMs);
+                                } finally {
+                                    setStarting(false);
+                                }
+                            }}
+                        />
+                    </View>
+                    <View style={styles.btnCell}>
+                        <AppButton label={"Start Group"} onPress={gotoGroupSetup} />
+                    </View>
+                    <View style={styles.btnCell}>
+                        <AppButton label={"Schedule"} disabled />
+                    </View>
+                </>
+            );
+        }
+        if (stage === "focus_setup") {
+            return wrapCta(
+                <>
+                    <View style={styles.btnCell}>
+                        <AppButton
+                            label={"Start Focus"} loading={starting}
+                            onPress={async () => {
+                                try {
+                                    setStarting(true);
+                                    const totalMs = (focusH * 3600 + focusM * 60 + focusS) * 1000;
+                                    await beginPhase("focus", totalMs);
+                                } finally {
+                                    setStarting(false);
+                                }
+                            }}
+                        />
+                    </View>
+                    <View style={styles.btnCell}>
+                        <AppButton label={"End Session"} onPress={endSession} loading={ending} />
+                    </View>
+                </>
+            );
+        }
+        if (stage === "challenge_setup") {
+            return wrapCta(
+                <>
+                    <View style={styles.btnCell}>
+                        <AppButton
+                            label={"Start Challenge"}
+                            onPress={async () => {
+                                const totalMs = (challengeH * 3600 + challengeM * 60 + challengeS) * 1000;
+                                const cid = challengeCandidate ? challengeCandidate.challengeId : null;
+                                setChallengeCandidate(null);
+                                await beginPhase("challenge", totalMs, cid);
+                            }}
+                        />
+                    </View>
+                    <View style={styles.btnCell}>
+                        <AppButton label={"Skip Challenge"} onPress={skipChallenge} />
+                    </View>
+                    <View style={styles.btnCell}>
+                        <AppButton label={"End Session"} onPress={endSession} loading={ending} />
+                    </View>
+                </>
+            );
+        }
         return null;
     };
 
@@ -623,17 +729,36 @@ export default function SessionScreenRefactored() {
             const noPresetMsg = "No preset challenges were selected for this session.";
             const hasCandidate = Boolean(challengeCandidate);
             return cardsWrap(
-                <View style={styles.card}>
-                    <Text style={styles.cardHeader}>Challenge</Text>
-                    {hasCandidate ? (
-                        <>
-                            <Text style={styles.cardChallengeContent}>{challengeCandidate!.challengeText}</Text>
-                            <Text style={styles.cardChallengePoints}>{`+${challengeCandidate!.points} pts on completion`}</Text>
-                        </>
-                    ) : (
-                        <Text style={styles.cardChallengeContent}>{noPresetMsg}</Text>
-                    )}
-                </View>
+                <>
+                    <View style={styles.card}>
+                        <Text style={styles.cardHeader}>Challenge</Text>
+                        {hasCandidate ? (
+                            <>
+                                <Text style={styles.cardChallengeContent}>{challengeCandidate!.challengeText}</Text>
+                                <Text style={styles.cardChallengePoints}>{`+${challengeCandidate!.points} pts on completion`}</Text>
+                            </>
+                        ) : (
+                            <Text style={styles.cardChallengeContent}>{noPresetMsg}</Text>
+                        )}
+                    </View>
+                    <ExpandableCard
+                        title={"Progress so far"}
+                        expanded={<>
+                            <View style={styles.cardInfoRow}>
+                                <Text style={styles.cardInfoTitle}>Focus time total: </Text>
+                                <Text style={styles.cardInfoText}>{formatHumanTime(sumFocusMs)}</Text>
+                            </View>
+                            <View style={styles.cardInfoRow}>
+                                <Text style={styles.cardInfoTitle}>Challenges completed: </Text>
+                                <Text style={styles.cardInfoText}>{sumChallenges}</Text>
+                            </View>
+                            <View style={styles.cardInfoRow}>
+                                <Text style={styles.cardInfoTitle}>Points Earned: </Text>
+                                <Text style={styles.cardInfoText}>{sumPoints}</Text>
+                            </View>
+                        </>}
+                    />
+                </>
             );
         }
         if (stage === "focus_setup") {
@@ -691,94 +816,11 @@ export default function SessionScreenRefactored() {
         } as any);
     }, [selectedCIds]);
 
-    const renderSetupButtons = () => {
-        const wrapCta = (children: React.ReactNode) => (
-            <View style={styles.ctaStickyContainer}
-                  onLayout={(e) => setCtaY(e.nativeEvent.layout.y)}>
-                <View style={styles.ctaRow}>{children}</View>
-            </View>
-        );
-        if (stage === "session_setup") {
-            return wrapCta(
-                <>
-                    <View style={styles.btnCell}>
-                        <AppButton
-                            label={"Start Solo"} loading={starting}
-                            onPress={async () => {
-                                try {
-                                    setStarting(true);
-                                    await persistSubpoolIfNeeded();
-                                    const totalMs = (focusH * 3600 + focusM * 60 + focusS) * 1000;
-                                    await beginPhase("focus", totalMs);
-                                } finally {
-                                    setStarting(false);
-                                }
-                            }}
-                        />
-                    </View>
-                    <View style={styles.btnCell}>
-                        <AppButton label={"Start Group"} onPress={gotoGroupSetup} />
-                    </View>
-                    <View style={styles.btnCell}>
-                        <AppButton label={"Schedule"} disabled />
-                    </View>
-                </>
-            );
-        }
-        if (stage === "focus_setup") {
-            return wrapCta(
-                <>
-                    <View style={styles.btnCell}>
-                        <AppButton
-                            label={"Start Focus"} loading={starting}
-                            onPress={async () => {
-                                try {
-                                    setStarting(true);
-                                    const totalMs = (focusH * 3600 + focusM * 60 + focusS) * 1000;
-                                    await beginPhase("focus", totalMs);
-                                } finally {
-                                    setStarting(false);
-                                }
-                            }}
-                        />
-                    </View>
-                    <View style={styles.btnCell}>
-                        <AppButton label={"End Session"} onPress={endSession} loading={ending} />
-                    </View>
-                </>
-            );
-        }
-        if (stage === "challenge_setup") {
-            return wrapCta(
-                <>
-                    <View style={styles.btnCell}>
-                        <AppButton
-                        label={"Start Challenge"}
-                        onPress={async () => {
-                            const totalMs = (challengeH * 3600 + challengeM * 60 + challengeS) * 1000;
-                            const cid = challengeCandidate ? challengeCandidate.challengeId : null;
-                            setChallengeCandidate(null);
-                            await beginPhase("challenge", totalMs, cid);
-                        }}
-                        />
-                    </View>
-                    <View style={styles.btnCell}>
-                        <AppButton label={"Skip Challenge"} onPress={skipChallenge} />
-                    </View>
-                    <View style={styles.btnCell}>
-                        <AppButton label={"End Session"} onPress={endSession} loading={ending} />
-                    </View>
-                </>
-            );
-        }
-        return null;
-    };
-
     // -------------------- render --------------------
     return (
-        <>
+        <View style={styles.screen}>
             {stage === "session_setup" || stage === "focus_setup" || stage === "challenge_setup" ? (
-                <View style={styles.screen}>
+                <>
                     <View style={styles.header}>
                         <Text style={styles.headerTag}>{tag}</Text>
                         <Text style={styles.headerTitle}>{title}</Text>
@@ -793,21 +835,39 @@ export default function SessionScreenRefactored() {
                         </View>
                         {renderInfoCard()}
                     </View>
-                    {renderSetupButtons()}
-                </View>
+                </>
             ) : (
-                // running
-                <View style={styles.runningWrap}>
+                <View style={styles.runningContainer}
+                      pointerEvents="box-none"
+                      onLayout={(e) => setRunningBox({
+                          y: e.nativeEvent.layout.y,
+                          h: e.nativeEvent.layout.height
+                      })}>
                     <Text style={styles.runningTitle}>{title}</Text>
+                    <View style={[styles.runningCircle,
+                        { top: runningTitleBottomY, bottom: (runningBox.y + runningBox.h) - challengeCardTopY}]}>
+                        <CircularTimer
+                            totalMs={session?.targetDurMs ?? 0}
+                            remainMs={remainMs}
+                            strokeWidth={18}
+                        >
+                            <TimerText hms={hms} />
+                        </CircularTimer>
+                    </View>
                     {!!challengeText && (
-                        <View style={styles.runningChallengeWrap}>
-                            <Text style={styles.runningChallengeText}>{`Challenge: ${challengeText}`}</Text>
+                        // TODO: press to pop an alert
+                        <View style={[styles.runningChallengeWrap, {top: ctaY - challengeCardTop2CTA}]}
+                              onLayout={(e) => setChallengeCardTopY(e.nativeEvent.layout.y)}>
+                            <View style={styles.card}>
+                                <Text style={styles.cardHeader}>Challenge</Text>
+                                <Text style={styles.runningChallengeText} numberOfLines={1}>{challengeText}</Text>
+                            </View>
                         </View>
                     )}
-                    <TimerText hms={hms} />
-                    <View style={{ marginTop: 12 }}>{renderRunningButtons()}</View>
                 </View>
             )}
-        </>
+                {renderCTAButtons()}
+        </View>
     );
 }
+

@@ -71,7 +71,7 @@ export const baseStyles = StyleSheet.create({
         borderRadius: 12,
         paddingHorizontal: 16,
         paddingBottom: 16,
-        paddingTop: 12,
+        paddingTop: 16,
         shadowColor: "black",
         shadowOpacity: 0.25,
         shadowOffset: { width: 0, height: 4 },
