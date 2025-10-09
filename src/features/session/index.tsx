@@ -74,7 +74,7 @@ const CHALLENGES = [
 const pickChallenge = () => CHALLENGES[Math.floor(Math.random() * CHALLENGES.length)];
 
 // ---------------- component ----------------
-export default function SessionScreenRefactored() {
+export default function SessionScreen() {
     const navigation = useNavigation<any>();
     const isFocused = useIsFocused();
 
@@ -532,9 +532,10 @@ export default function SessionScreenRefactored() {
     const [contentH, setContentH] = useState(0);
     const visibleInfoH = Math.max(0, ctaY - containerY - topBlockH);
     const canScroll = contentH > visibleInfoH;
-    const [runningBox, setRunningBox] = useState<{ y: number; h: number }>({ y: 0, h: 0 });
-    const [challengeCardTopY, setChallengeCardTopY] = useState(0);
+
     const runningTitleBottomY = 180, challengeCardTop2CTA = 120;
+    const [runningBox, setRunningBox] = useState<{ y: number; h: number }>({ y: 0, h: 0 });
+    const runningChallengeCardTopY = useMemo(() => ctaY - challengeCardTop2CTA, [ctaY]);
 
     const renderCTAButtons = () => {
         const wrapCta = (children: React.ReactNode) => (
@@ -845,7 +846,7 @@ export default function SessionScreenRefactored() {
                       })}>
                     <Text style={styles.runningTitle}>{title}</Text>
                     <View style={[styles.runningCircle,
-                        { top: runningTitleBottomY, bottom: (runningBox.y + runningBox.h) - challengeCardTopY}]}>
+                        { top: runningTitleBottomY, bottom: (runningBox.y + runningBox.h) - runningChallengeCardTopY}]}>
                         <CircularTimer
                             totalMs={session?.targetDurMs ?? 0}
                             remainMs={remainMs}
@@ -854,10 +855,9 @@ export default function SessionScreenRefactored() {
                             <TimerText hms={hms} />
                         </CircularTimer>
                     </View>
-                    {!!challengeText && (
+                    {stage === "challenge_running" && challengeText && (
                         // TODO: press to pop an alert
-                        <View style={[styles.runningChallengeWrap, {top: ctaY - challengeCardTop2CTA}]}
-                              onLayout={(e) => setChallengeCardTopY(e.nativeEvent.layout.y)}>
+                        <View style={[styles.runningChallengeWrap, {top: runningChallengeCardTopY}]}>
                             <View style={styles.card}>
                                 <Text style={styles.cardHeader}>Challenge</Text>
                                 <Text style={styles.runningChallengeText} numberOfLines={1}>{challengeText}</Text>
