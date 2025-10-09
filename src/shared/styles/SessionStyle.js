@@ -10,23 +10,43 @@ const styles = StyleSheet.create({
         marginVertical: 8
     },
 
-    ctaRow: { flexDirection: "row", gap: 12, marginTop: 16, marginBottom: 24 },
-    ctaBtn: {
-        flex: 1,
-        backgroundColor: colors.primary,
-        paddingVertical: 12,
-        borderRadius: 12,
-        alignItems: "center",
+    setupScrollContent: {
+        paddingBottom: 16,
+        paddingTop: 0,
+        paddingHorizontal: 28
     },
-    ctaLabel: { color: "#fff", fontWeight: "700" },
-    ctaBtnPressed: {backgroundColor: colors.btnFocused},
+
+    ctaStickyContainer: {
+        position: 'absolute',
+        left: 0, right: 0, bottom: 0,
+        paddingTop: 16,
+        paddingBottom: 16,
+        paddingHorizontal: 20,
+        backgroundColor: colors.background,
+        shadowColor: "#000",
+        shadowOpacity: 0.1,
+        shadowOffset: { width: 0, height: -8 },
+        shadowRadius: 12,
+    },
+    ctaRow: {
+        gap: 12,
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        justifyContent: 'space-evenly',
+        alignItems: 'stretch',
+    },
+    btnCell: {
+        flexGrow: 1,
+        flexBasis: '48%',
+        minWidth: 140,
+    },
 
     // Challenge picker card
     challengePickerRow: {
         flexDirection: 'row',
         alignItems: 'center',
         marginVertical: 8,
-        marginHorizontal: 0,
+        marginRight: 8,
         textAlign: "justify",
         textAlignVertical: "center",
         height: 50,
@@ -35,7 +55,12 @@ const styles = StyleSheet.create({
         flex: 1,
         fontSize: 18,
         fontWeight: fontWeights.regular,
-        marginLeft: 12
+        marginHorizontal: 10,
+    },
+    challengePickerRowPoints: {
+        fontSize: 18,
+        fontWeight: fontWeights.semibold,
+        textAlign: "right",
     },
 
     // Challenge card

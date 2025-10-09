@@ -9,15 +9,13 @@ type ButtonProps = {
     label: string;
     onPress?: () => void | Promise<void>;
     loading?: boolean;
-    loadingText?: string;
     disabled?: boolean;
     style?: StyleProp<ViewStyle>;
     labelStyle?: StyleProp<TextStyle>;
 };
 
 export default function AppButton({
-                                label, onPress, loading, style, labelStyle,
-                                loadingText = "...", disabled = false
+                                label, onPress, loading, style, labelStyle, disabled = false
                             }: ButtonProps) {
     const isDisabled = !!disabled || !!loading;
 
@@ -32,9 +30,7 @@ export default function AppButton({
                 style,
             ]}
         >
-            <Text style={[baseStyles.buttonText, labelStyle]}>
-                {loading ? loadingText : label}
-            </Text>
+            <Text style={[baseStyles.buttonText, labelStyle]}>{label}</Text>
         </Pressable>
     );
 }

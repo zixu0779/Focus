@@ -3,13 +3,15 @@ import {colors, fontWeights} from "@/shared/styles/themes";
 
 export const baseStyles = StyleSheet.create({
 
+    screen: {
+        flex: 1,
+        backgroundColor: colors.background,
+    },
     pageItemContainer: {
         width: "100%",
         height: "100%",
         paddingTop: 10,
         paddingBottom: 20,
-        paddingHorizontal: 28,
-        backgroundColor: colors.background
     },
 
     shadowWrapper: {

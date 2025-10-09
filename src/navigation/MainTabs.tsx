@@ -21,7 +21,14 @@ const Tabs = createBottomTabNavigator<MainTabParamList>();
 
 const tabScreenOptions: BottomTabNavigationOptions = {
     headerShown: false,
-    tabBarStyle: {height: 80, alignItems: "center", paddingTop: 8,},
+    tabBarStyle: {
+        height: 80, alignItems: "center", paddingTop: 8,
+        borderRadius: 12,
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: -4 },
+        shadowOpacity: 0.25,
+        shadowRadius: 4,
+    },
     tabBarActiveTintColor: colors.focused,
     tabBarInactiveTintColor: "black",
     tabBarLabelStyle: { fontSize: 12, lineHeight: 18, fontWeight: fontWeights.semibold },

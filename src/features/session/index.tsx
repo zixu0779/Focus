@@ -525,6 +525,13 @@ export default function SessionScreenRefactored() {
                     : undefined;
 
     // -------------------- render helpers --------------------
+    const [containerY, setContainerY] = useState(0);
+    const [topBlockH, setTopBlockH] = useState(0);
+    const [ctaY, setCtaY] = useState(0);
+    const [contentH, setContentH] = useState(0);
+    const visibleInfoH = Math.max(0, ctaY - containerY - topBlockH);
+    const canScroll = contentH > visibleInfoH;
+
     const renderRunningButtons = () => {
         if (stage === "focus_running")
             return (
@@ -552,7 +559,7 @@ export default function SessionScreenRefactored() {
             <>
                 <Text style={styles.cardHeader}>Choose your challenges</Text>
                 <View style={styles.lightDivider} />
-                <View style={{ height: 200}}>
+                <View style={{ height: visibleInfoH-140 }}>
                     <ScrollView>
                         {pool.map((c) => {
                             const checked = selectedCIds.has(c.challengeId);
@@ -569,13 +576,13 @@ export default function SessionScreenRefactored() {
                                         }}
                                     />
                                     <Text style={styles.challengePickerRowText} numberOfLines={2}>{c.challengeText}</Text>
-                                    <Text style={{ width: 64, textAlign: 'right' }}>{c.points} pts</Text>
+                                    <Text style={styles.challengePickerRowPoints}>{c.points} pts</Text>
                                 </View>
                             );
                         })}
                     </ScrollView>
                 </View>
-                <View style={{ marginTop: 8, flexDirection: 'row', alignItems: 'center' }}>
+                <View style={[styles.challengePickerRow, { height: "auto", marginBottom: 0 }]}>
                     <AppCheckBox
                         value={allChecked} size={28}
                         onValueChange={(v) => {
@@ -585,15 +592,28 @@ export default function SessionScreenRefactored() {
                             });
                         }}
                     />
-                    <Text style={{ marginLeft: 8 }}>Select All</Text>
+                    <Text style={styles.challengePickerRowText}>Select All</Text>
                 </View>
             </>
         );
     };
 
     const renderInfoCard = () => {
+        const cardsWrap = (children: React.ReactNode) => (
+            <ScrollView
+                scrollEnabled={canScroll}
+                bounces={canScroll}
+                overScrollMode={canScroll ? 'always' : 'never'}
+                keyboardShouldPersistTaps="handled"
+                contentContainerStyle={styles.setupScrollContent}
+                onContentSizeChange={(w, h) => setContentH(h)}
+                nestedScrollEnabled
+            >
+                {children}
+            </ScrollView>
+        );
         if (stage === "session_setup") {
-            return (
+            return cardsWrap(
                 <View style={styles.card}>
                     {renderChallengePicker()}
                 </View>
@@ -602,7 +622,7 @@ export default function SessionScreenRefactored() {
         if (stage === "challenge_setup") {
             const noPresetMsg = "No preset challenges were selected for this session.";
             const hasCandidate = Boolean(challengeCandidate);
-            return (
+            return cardsWrap(
                 <View style={styles.card}>
                     <Text style={styles.cardHeader}>Challenge</Text>
                     {hasCandidate ? (
@@ -617,7 +637,7 @@ export default function SessionScreenRefactored() {
             );
         }
         if (stage === "focus_setup") {
-            return (
+            return cardsWrap(
                 <View style={styles.card}>
                     <Text style={styles.cardHeader}>Process so far</Text>
                     <View style={styles.cardInfoRow}>
@@ -672,52 +692,67 @@ export default function SessionScreenRefactored() {
     }, [selectedCIds]);
 
     const renderSetupButtons = () => {
+        const wrapCta = (children: React.ReactNode) => (
+            <View style={styles.ctaStickyContainer}
+                  onLayout={(e) => setCtaY(e.nativeEvent.layout.y)}>
+                <View style={styles.ctaRow}>{children}</View>
+            </View>
+        );
         if (stage === "session_setup") {
-            return (
-                <View style={styles.ctaRow}>
-                    <AppButton
-                        label={starting ? "Starting..." : "Start Solo"}
-                        onPress={async () => {
-                            try {
-                                setStarting(true);
-                                await persistSubpoolIfNeeded();
-                                const totalMs = (focusH * 3600 + focusM * 60 + focusS) * 1000;
-                                await beginPhase("focus", totalMs);
-                            } finally {
-                                setStarting(false);
-                            }
-                        }}
-                        loading={starting}
-                    />
-                    <AppButton label={"Start Group"} onPress={gotoGroupSetup} />
-                    <AppButton label={"Schedule"} disabled />
-                </View>
+            return wrapCta(
+                <>
+                    <View style={styles.btnCell}>
+                        <AppButton
+                            label={"Start Solo"} loading={starting}
+                            onPress={async () => {
+                                try {
+                                    setStarting(true);
+                                    await persistSubpoolIfNeeded();
+                                    const totalMs = (focusH * 3600 + focusM * 60 + focusS) * 1000;
+                                    await beginPhase("focus", totalMs);
+                                } finally {
+                                    setStarting(false);
+                                }
+                            }}
+                        />
+                    </View>
+                    <View style={styles.btnCell}>
+                        <AppButton label={"Start Group"} onPress={gotoGroupSetup} />
+                    </View>
+                    <View style={styles.btnCell}>
+                        <AppButton label={"Schedule"} disabled />
+                    </View>
+                </>
             );
         }
         if (stage === "focus_setup") {
-            return (
-                <View style={styles.ctaRow}>
-                    <AppButton
-                        label={starting ? "Starting..." : "Start Focus"}
-                        onPress={async () => {
-                            try {
-                                setStarting(true);
-                                const totalMs = (focusH * 3600 + focusM * 60 + focusS) * 1000;
-                                await beginPhase("focus", totalMs);
-                            } finally {
-                                setStarting(false);
-                            }
-                        }}
-                        loading={starting}
-                    />
-                    <AppButton label={"End Session"} onPress={endSession} loading={ending} />
-                </View>
+            return wrapCta(
+                <>
+                    <View style={styles.btnCell}>
+                        <AppButton
+                            label={"Start Focus"} loading={starting}
+                            onPress={async () => {
+                                try {
+                                    setStarting(true);
+                                    const totalMs = (focusH * 3600 + focusM * 60 + focusS) * 1000;
+                                    await beginPhase("focus", totalMs);
+                                } finally {
+                                    setStarting(false);
+                                }
+                            }}
+                        />
+                    </View>
+                    <View style={styles.btnCell}>
+                        <AppButton label={"End Session"} onPress={endSession} loading={ending} />
+                    </View>
+                </>
             );
         }
         if (stage === "challenge_setup") {
-            return (
-                <View style={styles.ctaRow}>
-                    <AppButton
+            return wrapCta(
+                <>
+                    <View style={styles.btnCell}>
+                        <AppButton
                         label={"Start Challenge"}
                         onPress={async () => {
                             const totalMs = (challengeH * 3600 + challengeM * 60 + challengeS) * 1000;
@@ -725,10 +760,15 @@ export default function SessionScreenRefactored() {
                             setChallengeCandidate(null);
                             await beginPhase("challenge", totalMs, cid);
                         }}
-                    />
-                    <AppButton label={"Skip Challenge"} onPress={skipChallenge} />
-                    <AppButton label={"End Session"} onPress={endSession} loading={ending} />
-                </View>
+                        />
+                    </View>
+                    <View style={styles.btnCell}>
+                        <AppButton label={"Skip Challenge"} onPress={skipChallenge} />
+                    </View>
+                    <View style={styles.btnCell}>
+                        <AppButton label={"End Session"} onPress={endSession} loading={ending} />
+                    </View>
+                </>
             );
         }
         return null;
@@ -738,21 +778,23 @@ export default function SessionScreenRefactored() {
     return (
         <>
             {stage === "session_setup" || stage === "focus_setup" || stage === "challenge_setup" ? (
-                <>
-                    {/* Header */}
+                <View style={styles.screen}>
                     <View style={styles.header}>
                         <Text style={styles.headerTag}>{tag}</Text>
                         <Text style={styles.headerTitle}>{title}</Text>
                         <Text style={styles.headerSubtitle}>{subtitle}</Text>
                     </View>
-
-                    <View style={styles.pageItemContainer}>
-                        {renderDurationPickers()}
-                        <View style={styles.divider} />
+                    <View style={[styles.pageItemContainer]}
+                          onLayout={(e) => setContainerY(e.nativeEvent.layout.y)}>
+                        <View style={{ paddingHorizontal: 28 }}
+                              onLayout={(e) => setTopBlockH(e.nativeEvent.layout.height)}>
+                            {renderDurationPickers()}
+                            <View style={styles.divider}/>
+                        </View>
                         {renderInfoCard()}
-                        {renderSetupButtons()}
                     </View>
-                </>
+                    {renderSetupButtons()}
+                </View>
             ) : (
                 // running
                 <View style={styles.runningWrap}>
