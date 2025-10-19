@@ -2,6 +2,8 @@ import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 import { Platform } from 'react-native';
 
+export type NotificationData = Record<string, any>;
+
 // Called at App startup: set notification method and request permission
 export async function setupNotificationsAsync() {
     Notifications.setNotificationHandler({
@@ -33,21 +35,23 @@ export async function setupNotificationsAsync() {
 }
 
 // Schedule notification at a specific date
-export async function scheduleLocalNotificationAt(date: Date, title: string, body?: string) {
+export async function scheduleLocalNotificationAt(
+    date: Date, title: string, body?: string, data?: NotificationData): Promise<string> {
     const trigger: Notifications.DateTriggerInput = {
         type: Notifications.SchedulableTriggerInputTypes.DATE,
         date,
     };
     return Notifications.scheduleNotificationAsync({
-        content: { title, body },
+        content: { title, body, data: data ?? {} },
         trigger,
     });
 }
 
 // Show notification immediately
-export async function showLocalNotificationNow(title: string, body?: string) {
+export async function showLocalNotificationNow(
+    title: string, body?: string, data?: NotificationData): Promise<string> {
     return Notifications.scheduleNotificationAsync({
-        content: { title, body },
+        content: { title, body, data: data ?? {} },
         trigger: null,
     });
 }
@@ -60,4 +64,20 @@ export function cancelScheduledNotification(id: string) {
 // Cancel all scheduled notifications
 export function cancelAllScheduledNotifications() {
     return Notifications.cancelAllScheduledNotificationsAsync();
+}
+
+export async function cancelOurScheduledPhaseEndNotifications(): Promise<void> {
+    try {
+        const all = await Notifications.getAllScheduledNotificationsAsync();
+        await Promise.all(
+            all
+                .filter((n) => n.content?.data?.type === 'phaseEnd')
+                .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier))
+        );
+    } catch {}
+}
+
+// test
+export function getAllScheduledNotifications() {
+    return Notifications.getAllScheduledNotificationsAsync();
 }

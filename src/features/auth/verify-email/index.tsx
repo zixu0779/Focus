@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import { auth, sendVerificationEmail } from "@/shared/firebase";
 import { useAuth } from "@/app/providers/AuthProvider";
-import Screen from "@/shared/components/Screen";
+import SafeScreen from "@/shared/components/SafeScreen";
 import { alertInfo, alertError } from "@/shared/ui/alerts";
 
 export default function VerifyEmailScreen() {
@@ -39,7 +39,7 @@ export default function VerifyEmailScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: COLORS.bg }}>
-      <Screen style={styles.screen}>
+      <SafeScreen style={styles.screen}>
         <View style={styles.card}>
           <Text style={styles.title}>Verify Email</Text>
 
@@ -94,7 +94,7 @@ export default function VerifyEmailScreen() {
             Tip: If you don’t see it, check your spam folder or try again in a minute.
           </Text>
         </View>
-      </Screen>
+      </SafeScreen>
     </View>
   );
 }

@@ -1,6 +1,6 @@
 import React, {useEffect, useMemo, useRef, useState} from "react";
 import {View, Text, FlatList, ActivityIndicator, Pressable} from "react-native";
-import Screen from "@/shared/components/Screen";
+import SafeScreen from "@/shared/components/SafeScreen";
 import {GroupDoc, WithId} from "@/shared/types/models";
 import {subscribeGroupLeaderboardWithUsers,
     subscribeMyGroups,
@@ -63,7 +63,7 @@ export default function LeaderboardScreen() {
     }, [rows]);
 
     return (
-        <Screen>
+        <SafeScreen>
             <Text style={{ fontSize: 18, fontWeight: "700" }}>Group Leaderboard</Text>
 
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 12, marginBottom: 8 }}>
@@ -123,6 +123,6 @@ export default function LeaderboardScreen() {
                     )}
                 />
             )}
-        </Screen>
+        </SafeScreen>
     );
 }
