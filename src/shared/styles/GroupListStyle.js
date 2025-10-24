@@ -79,6 +79,7 @@ export const styles = StyleSheet.create({
     textRow: {
         flexDirection: "row",
         alignItems: "center",
+        justifyContent: "space-between"
     },
     
     groupName: {
@@ -89,11 +90,15 @@ export const styles = StyleSheet.create({
     
     groupMembers: {
         color: "gray",
-        fontSize: 13
+        fontSize: 13,
+        textAlign: "right",
+        marginRight: 4,
     },
     
     iconRow: {
-        flexDirection: "row" 
+        flexDirection: "row",
+        textAlign: "right",
+        alignItems: "center"
     },
     
     icon: {

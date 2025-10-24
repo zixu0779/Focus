@@ -1,17 +1,105 @@
-import React from "react";
-import { View, Text, StyleSheet, TouchableOpacity, } from "react-native";
+import React, { useEffect, useState } from "react";
+import { View, Text, StyleSheet, TouchableOpacity, FlatList, ActivityIndicator, } from "react-native";
 import { styles } from "@/shared/styles/GroupViewStyle";
+import { GroupDoc, UserDoc, WithId } from "@/shared/types/models";
+import { RouteProp, useRoute } from "@react-navigation/native";
+import { RootStackParamList } from "@/navigation/RootNavigator";
+import { alertError } from "@/shared/ui/alerts";
+import { auth } from "@/shared/firebase";
+import { subscribeGroupMembers } from "@/services";
+import { Ionicons } from "@expo/vector-icons";
+
+type GroupViewRouteProp = RouteProp<RootStackParamList, "GroupView">;
 
 export default function GroupView() {
+    const uid = auth.currentUser?.uid ?? null;
+    
+    const route = useRoute<GroupViewRouteProp>();
+    const { groupData } = route.params;
+    
+    const [loading, setLoading] = useState(true);
+    const [items, setItems] = useState<Array<WithId<UserDoc>>>([]);
+    
+    const minutesToTimeString = (minutes: number) => {
+        const hrs = Math.floor(minutes / 60);
+        const mins = minutes % 60;
+        return `${hrs}h ${mins}m`;
+    }
+    
+    // Load group members
+    useEffect(() => {
+        if (!uid) { setItems([]); setLoading(false); return; }
+        setLoading(true);
+        const unsub = subscribeGroupMembers(
+            groupData.id,
+            (rows) => { setItems(rows); setLoading(false); },
+            (e) => {
+                alertError(e, "Failed to Load Group Members");
+                setLoading(false);
+            }
+        );
+        return unsub;
+    }, [uid, groupData.id]);
+    
+    // Render group for FlatList
+    // TODO: replace ionicon with actual user's icon
+    const renderGroup = ({item}: {item: WithId<UserDoc>}) => (
+        <TouchableOpacity style={styles.memberItem}>
+            <Ionicons name="person-circle" size={40} color="black" />
+            <Text style={styles.memberName}>{item.username}</Text>
+        </TouchableOpacity>
+    );
 
     return (
         <View style={styles.container}>
                     
             {/* Header Section */}
             <View style={styles.header}>
-                <Text style={styles.title}>TODO</Text>
-                <Text style={styles.bigTitle}>Group 1</Text>
-                <Text style={styles.subtitle}>TODO</Text>
+                {/* <Text style={styles.title}>TODO</Text> */}
+                <Text style={styles.bigTitle}>{groupData.name}</Text>
+                <Text style={styles.subtitle}>Studying better together.</Text>
+            </View>
+            
+            {/* Stats */}
+            <View style={styles.stats}>
+                
+                {/* Challenges */}
+                <View style={styles.statCard}>
+                    <Text style={styles.statTitle}>Total Challenges:</Text>
+                    <Text style={styles.statBody}>{groupData.totalChallenges}</Text>
+                </View>
+                
+                <View style={styles.divider1} />
+                
+                {/* Study time */}
+                <View style={styles.statCard}>
+                    <Text style={styles.statTitle}>Total Study Time:</Text>
+                    <Text style={styles.statBody}>{minutesToTimeString(groupData.timeStudied)}</Text>
+                </View>
+            </View>
+            
+            {/* Group Members */}
+            <View style={styles.memberBox}>
+                <Text style={styles.memberBoxTitle}>Group Members</Text>
+                <View style={styles.divider2} />
+                
+                {/* Group Members List */}
+                {!uid ? (
+                    <Text style={styles.noGroup}>Please sign in.</Text>
+                ) : loading ? (
+                    <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
+                        <ActivityIndicator />
+                    </View>
+                ) : items.length === 0 ? (
+                    <Text style={styles.noGroup}>No users in this group.</Text>
+                ) : (
+                    <FlatList
+                        data={items}
+                        keyExtractor={(item) => item.id}
+                        renderItem={renderGroup}
+                        contentContainerStyle={{ paddingBottom: 3 }}
+                    />
+                )}
             </View>
             
         </View>

@@ -5,11 +5,14 @@ import AuthNavigator from "./AuthNavigator";
 import MainTabs from "./MainTabs";
 import Splash from "@/shared/components/Splash";
 import { ensureUserDocLight } from "@/services";
+import { GroupDoc, WithId } from "@/shared/types/models";
+import GroupView from "@/features/group/GroupView";
 
-type RootStackParamList = {
+ export type RootStackParamList = {
     Splash: undefined;
     Auth: undefined;
     Main: undefined;
+    GroupView: { groupData: WithId<GroupDoc> };
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -51,6 +54,7 @@ function GateStack() {
             {route === "Main" && (
                 <Stack.Screen name="Main" component={MainTabs} />
             )}
+            <Stack.Screen name="GroupView" component={GroupView} />
         </Stack.Navigator>
     );
 }

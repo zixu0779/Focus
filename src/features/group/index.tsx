@@ -73,20 +73,14 @@ export default function GroupScreen() {
         }
     };
     
-    type GroupItem = {
-        name: string;
-        memberCount?: number;
-        id: string;
-    }
-    
     // Render group for FlatList
-    const renderGroup = ({item}: {item: GroupItem}) => (
-        <TouchableOpacity style={styles.groupCard} onPress={() => nav.navigate("ViewGroup")}>
-            <View style={styles.textRow}>
-                <Text style={styles.groupName}>{item.name}</Text>
-                <Text style={styles.groupMembers}>Members: {item.memberCount ?? "-"}</Text>
-            </View>
+    const renderGroup = ({item}: {item: WithId<GroupDoc>}) => (
+        <TouchableOpacity style={styles.groupCard} onPress={() => nav.navigate("ViewGroup", { groupData: item })}>
+            <Text style={styles.groupName}>{item.name}</Text>
+            
             <View style={styles.iconRow}>
+                <Text style={styles.groupMembers}>Members: {item.memberCount ?? "-"}</Text>
+
                 <TouchableOpacity onPress={() => copyGroupId(item.id)}>
                     <MaterialIcons name="content-copy" size={22} color="black" style={styles.icon} />
                 </TouchableOpacity>
