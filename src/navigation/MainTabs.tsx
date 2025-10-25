@@ -22,22 +22,23 @@ const Tabs = createBottomTabNavigator<MainTabParamList>();
 const tabScreenOptions: BottomTabNavigationOptions = {
     headerShown: false,
     tabBarStyle: {
-        height: 80, alignItems: "center", paddingTop: 8,
-        borderRadius: 12,
+        height: 65, alignItems: "center", paddingTop: 5,
+        borderTopLeftRadius: 12,
+        borderTopRightRadius: 12,
         shadowColor: "#000",
-        shadowOffset: { width: 0, height: -4 },
-        shadowOpacity: 0.25,
-        shadowRadius: 4,
+        shadowOffset: { width: 0, height: -1 },
+        shadowOpacity: 0.2,
+        shadowRadius: 3,
     },
     tabBarActiveTintColor: colors.focused,
     tabBarInactiveTintColor: "black",
-    tabBarLabelStyle: { fontSize: 12, lineHeight: 18, fontWeight: fontWeights.semibold },
+    tabBarLabelStyle: { fontSize: 10, lineHeight: 18, fontWeight: fontWeights.semibold },
 };
 
 const withIcon = (name: keyof typeof Feather.glyphMap):
     BottomTabNavigationOptions => ({
     tabBarIcon: ({ color }) => (
-        <Feather name={name} size={32} color={color} style={{ marginBottom: -4}} />
+        <Feather name={name} size={30} color={color} style={{ marginBottom: -4}} />
     ),
 });
 

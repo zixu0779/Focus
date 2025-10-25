@@ -6,7 +6,7 @@ import MainTabs from "./MainTabs";
 import Splash from "@/shared/components/Splash";
 import { ensureUserDocLight } from "@/services";
 
-type RootStackParamList = {
+export type RootStackParamList = {
     Splash: undefined;
     Auth: undefined;
     Main: undefined;

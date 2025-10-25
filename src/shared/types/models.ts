@@ -24,7 +24,9 @@ export interface GroupDoc {
     ownerId: UID;
     createdAt: Timestamp,
     updatedAt: Timestamp,
-    memberCount?: number
+    memberCount?: number,
+    totalChallenges: number;
+    timeStudied: number; // in minutes
 }
 
 export type MembershipDoc = {
