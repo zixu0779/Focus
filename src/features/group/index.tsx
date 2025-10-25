@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { ActivityIndicator, Alert, Button, FlatList, Modal, Pressable, Text, TextInput, View, StyleSheet, TouchableOpacity } from "react-native";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
-import Screen from "@/shared/components/Screen";
+import SafeScreen from "@/shared/components/SafeScreen";
 import { auth } from "@/shared/firebase";
 import { createGroup, joinGroup, leaveGroup, subscribeMyGroups } from "@/services";
 import { alertInfo, alertError } from "@/shared/ui/alerts";
@@ -21,7 +21,7 @@ export default function GroupScreen() {
 
     const [showJoin, setShowJoin] = useState(false);
     const [joinCode, setJoinCode] = useState("");  // TODO: real join code & paste
-    
+
     const nav = useNavigation<any>();
 
     useEffect(() => {
@@ -63,7 +63,7 @@ export default function GroupScreen() {
             alertError("Failed to Join Group");
         }
     };
-    
+
     const copyGroupId = async (gid: string) => {
         try {
             await Clipboard.setStringAsync(gid);
@@ -106,7 +106,7 @@ export default function GroupScreen() {
 
     return (
         <View style={styles.container}>
-            
+
             {/* Header Section */}
             <View style={styles.header}>
                 <Text style={styles.title}>Find your crew</Text>
@@ -137,7 +137,7 @@ export default function GroupScreen() {
                     />
                 </View>
             )}
-            
+
             {/* Create group */}
             <Modal visible={showCreate} transparent animationType="fade" onRequestClose={() => setShowCreate(false)}>
                 <View style={{ flex: 1, backgroundColor: "#00000066", alignItems: "center", justifyContent: "center" }}>

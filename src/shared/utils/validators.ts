@@ -1,10 +1,13 @@
-import {normalizeUsername} from "@/services";
 
 export type UsernameErrorCode = "invalid_format" | "username_reserved";
 
 const RESERVED_USERNAMES = new Set([
     "admin", "support", "about", "terms", "privacy", "api",
 ]);
+
+export function normalizeUsername(raw: string) {
+    return raw.trim().toLowerCase();
+}
 
 export function isNonEmptyTrimmed(s: string) {
     return s.trim().length > 0;

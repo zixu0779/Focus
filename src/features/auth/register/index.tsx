@@ -10,9 +10,9 @@ import {
 import { useNavigation } from "@react-navigation/native";
 import { alertError, alertInfo } from "@/shared/ui/alerts";
 import { signUpWithEmail } from "@/shared/firebase";
-import Screen from "@/shared/components/Screen";
-import { validateUsername } from "@/shared/utils/validators";
-import { claimUsername, normalizeUsername, updateNickName } from "@/services";
+import SafeScreen from "@/shared/components/SafeScreen";
+import {normalizeUsername, validateUsername} from "@/shared/utils/validators";
+import { claimUsername, updateNickName } from "@/services";
 import { User, deleteUser } from "firebase/auth";
 
 export default function SignUpScreen() {
@@ -84,7 +84,7 @@ export default function SignUpScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: COLORS.bg }}>
-      <Screen style={styles.screen}>
+      <SafeScreen style={styles.screen}>
         <View style={styles.card}>
           <Text style={styles.title}>Sign Up</Text>
 
@@ -141,7 +141,7 @@ export default function SignUpScreen() {
             </Pressable>
           </View>
         </View>
-      </Screen>
+      </SafeScreen>
     </View>
   );
 }

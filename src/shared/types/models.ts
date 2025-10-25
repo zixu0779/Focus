@@ -39,16 +39,33 @@ export type MembershipDoc = {
     lastActiveAt?: Timestamp | null;
 };
 
-export type TimerStatus = "running" | "break";
+export type RunState = "running" | "paused";
 
 export interface TimerDoc {
-    status: TimerStatus;
-    startAt: number;
-    durationMin: number;
-    phaseEndsAt: number;
-    scope: "personal" | "group";
+    summaryId: string;
+    mode: 'idle' | 'focus' | 'challenge';
+    runState: RunState;
+    recentStartAt: number | null;
+    targetDurMs: number;
+    accumulatedMs: number;
 
-    serverNow?: any;
-    userId?: string;          // set when scope === "personal"
-    groupId?: string;         // set when scope === "group"
+    phaseUid: string;
+    closedAt?: number | null;
+    challengeId?: string | null;
+}
+
+export interface SessionSummary {
+    sessionId: string;
+    startedAt: number;
+    finishedAt?: number;
+    focusTotalMs: number;
+    challengesDone: number;
+    pointsEarned: number;
+    challengeSubpool: string[];
+}
+
+export interface ChallengePool {
+    challengeId: string;
+    challengeText: string;
+    points: number
 }

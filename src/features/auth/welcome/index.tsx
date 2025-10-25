@@ -1,14 +1,14 @@
 import React from "react";
 import { View, Text, Image, Pressable, StyleSheet } from "react-native";
 import { useNavigation } from "@react-navigation/native";
-import Screen from "@/shared/components/Screen";
+import SafeScreen from "@/shared/components/SafeScreen";
 
 export default function WelcomeScreen() {
   const nav = useNavigation<any>();
 
   return (
     <View style={{ flex: 1, backgroundColor: COLORS.bg }}>
-      <Screen style={styles.screen}>
+      <SafeScreen style={styles.screen}>
         {/* App logo / mascot */}
         <Image
           source={require("../../../../assets/login-logo.png")}
@@ -39,7 +39,7 @@ export default function WelcomeScreen() {
         >
           <Text style={styles.secondaryBtnText}>I already have an account</Text>
         </Pressable>
-      </Screen>
+      </SafeScreen>
     </View>
   );
 }

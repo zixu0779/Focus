@@ -50,10 +50,6 @@ export async function ensureUserDocLight() {
     }
 }
 
-export function normalizeUsername(raw: string) {
-    return raw.trim().toLowerCase();
-}
-
 export async function claimUsername(raw: string) {
     const u = auth.currentUser;
     if (!u) throw new Error("Not signed in");
