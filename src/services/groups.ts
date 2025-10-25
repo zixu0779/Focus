@@ -152,3 +152,33 @@ export function subscribeGroupMembers(
 
     return () => unsub();
 }
+
+// TODO: Return my sessions: a list consist of user sessions
+export function subscribeMySessions(
+    cb: (rows: Array<WithId<GroupDoc>>) => void,
+    onError?: (e: any) => void
+) {
+    const u = auth.currentUser;
+    if (!u) { cb([]); return () => {}; }
+
+    const q = query(membershipsRef(), where("uid", "==", u.uid));
+    const unsub = onSnapshot(q, async (snap) => {
+        const groupIds = snap.docs.map((d) => (d.data() as any).groupId as string);
+        if (groupIds.length === 0) { cb([]); return; }
+
+        const rows: Array<WithId<GroupDoc>> = [];
+        await Promise.all(
+            groupIds.map(async (gid) => {
+                const g = await getDoc(doc(db, "groups", gid));
+                if (g.exists())
+                {
+                    const data = g.data() as GroupDoc;
+                    rows.push({ id: g.id, ...data });
+                }
+            })
+        );
+        cb(rows);
+    }, onError);
+
+    return () => unsub();
+}

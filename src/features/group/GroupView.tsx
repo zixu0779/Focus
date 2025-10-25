@@ -2,17 +2,18 @@ import React, { useEffect, useState } from "react";
 import { View, Text, StyleSheet, TouchableOpacity, FlatList, ActivityIndicator, } from "react-native";
 import { styles } from "@/shared/styles/GroupViewStyle";
 import { GroupDoc, UserDoc, WithId } from "@/shared/types/models";
-import { RouteProp, useRoute } from "@react-navigation/native";
-import { RootStackParamList } from "@/navigation/RootNavigator";
+import { RouteProp, useNavigation, useRoute } from "@react-navigation/native";
 import { alertError } from "@/shared/ui/alerts";
 import { auth } from "@/shared/firebase";
 import { subscribeGroupMembers } from "@/services";
 import { Ionicons } from "@expo/vector-icons";
+import { GroupStackParamList } from "@/navigation/GroupsNavigator";
 
-type GroupViewRouteProp = RouteProp<RootStackParamList, "GroupView">;
+type GroupViewRouteProp = RouteProp<GroupStackParamList, "GroupView">;
 
 export default function GroupView() {
     const uid = auth.currentUser?.uid ?? null;
+    const nav = useNavigation<any>();
     
     const route = useRoute<GroupViewRouteProp>();
     const { groupData } = route.params;
@@ -39,12 +40,12 @@ export default function GroupView() {
             }
         );
         return unsub;
-    }, [uid, groupData.id]);
+    }, [uid, groupData]);
     
     // Render group for FlatList
     // TODO: replace ionicon with actual user's icon
     const renderGroup = ({item}: {item: WithId<UserDoc>}) => (
-        <TouchableOpacity style={styles.memberItem}>
+        <TouchableOpacity style={styles.memberItem} onPress={() => nav.navigate("GroupUser", { userData: item })}>
             <Ionicons name="person-circle" size={40} color="black" />
             <Text style={styles.memberName}>{item.username}</Text>
         </TouchableOpacity>

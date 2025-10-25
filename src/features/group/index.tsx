@@ -75,7 +75,7 @@ export default function GroupScreen() {
     
     // Render group for FlatList
     const renderGroup = ({item}: {item: WithId<GroupDoc>}) => (
-        <TouchableOpacity style={styles.groupCard} onPress={() => nav.navigate("ViewGroup", { groupData: item })}>
+        <TouchableOpacity style={styles.groupCard} onPress={() => nav.navigate("GroupView", { groupData: item })}>
             <Text style={styles.groupName}>{item.name}</Text>
             
             <View style={styles.iconRow}>
