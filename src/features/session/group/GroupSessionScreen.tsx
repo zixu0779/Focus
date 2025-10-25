@@ -75,6 +75,7 @@ function computeStageByRemain(s: GroupTimerDoc | null, _remainMs: number): Stage
     return "focus_setup";
 }
 
+const bonusRate = 1.5; // earn 50% more points in group sessions
 // ---------------- component ----------------
 export default function GroupSession() {
     const nav = useNavigation<any>();
@@ -336,7 +337,6 @@ export default function GroupSession() {
             await setDoc(ref, base, { merge: true });
 
         } catch (e) {
-            // 忽略历史写入失败，不阻断结束流程
             console.warn("syncGroupSummaryToUser failed", e);
         }
     }
@@ -401,11 +401,11 @@ export default function GroupSession() {
                     if (Array.isArray(raw)) {
                         if (raw.length > 0 && typeof raw[0] === "string") {
                             const found = DEFAULT_CHALLENGES.find((c) => c.challengeId === cid);
-                            const p = Number(found?.points);
+                            const p = Number(found?.points) * bonusRate;
                             if (Number.isFinite(p)) pts = p;
                         } else {
                             const found = raw.find((c: any) => c?.challengeId === cid);
-                            const p = Number(found?.points);
+                            const p = Number(found?.points) * bonusRate;
                             if (Number.isFinite(p)) pts = p;
                         }
                     }
@@ -676,9 +676,7 @@ export default function GroupSession() {
     const [containerY, setContainerY] = useState(0);
     const [topBlockH, setTopBlockH] = useState(0);
     const [ctaY, setCtaY] = useState(0);
-    const [contentH, setContentH] = useState(0);
     const visibleInfoH = Math.max(0, ctaY - containerY - topBlockH);
-    const canScroll = contentH > visibleInfoH;
 
     const challengeCardTop2CTA = 120;
     const [runningBox, setRunningBox] = useState<{ y: number; h: number }>({ y: 0, h: 0 });
@@ -732,7 +730,7 @@ export default function GroupSession() {
                             <AppButton label="Skip Challenge" onPress={skipChallenge} />
                         </View>
                         <View style={styles.btnCell}>
-                            <AppButton label="Challenge Finished" onPress={closePhaseAndCommit} />
+                            <AppButton label="Challenge Finished" onPress={closePhaseAndCommit} style={{paddingHorizontal: 10}}/>
                         </View>
                         <View style={styles.btnCell}>
                             <AppButton label={ending ? "Ending Session..." : "End Session"} onPress={endSession} loading={ending} />
@@ -813,23 +811,20 @@ export default function GroupSession() {
                 </>
             );
         }
-        // session_setup 不再渲染任何个人初始化按钮
         return null;
     };
 
     const renderInfoCard = () => {
         const cardsWrap = (children: React.ReactNode) => (
-            <ScrollView
-                scrollEnabled={canScroll}
-                bounces={canScroll}
-                overScrollMode={canScroll ? "always" : "never"}
-                keyboardShouldPersistTaps="handled"
-                contentContainerStyle={styles.setupScrollContent}
-                onContentSizeChange={(_w, h) => setContentH(h)}
-                nestedScrollEnabled
-            >
-                {children}
-            </ScrollView>
+            <View style={{ height: Math.max(0, visibleInfoH), overflow: 'hidden' }}>
+                <ScrollView
+                    keyboardShouldPersistTaps="handled"
+                    contentContainerStyle={styles.setupScrollContent}
+                    showsVerticalScrollIndicator={false}
+                >
+                    {children}
+                </ScrollView>
+            </View>
         );
 
         if (stage === "challenge_setup") {
@@ -844,7 +839,7 @@ export default function GroupSession() {
                         {hasCandidate ? (
                             <>
                                 <Text style={styles.cardChallengeContent}>{challengeCandidate!.challengeText}</Text>
-                                <Text style={styles.cardChallengePoints}>{`+${challengeCandidate!.points} pts on completion`}</Text>
+                                <Text style={styles.cardChallengePoints}>{`+${challengeCandidate!.points} × ${bonusRate} pts on completion`}</Text>
                             </>
                         ) : (
                             <Text style={styles.cardChallengeContent}>{noPresetMsg}</Text>
@@ -891,7 +886,6 @@ export default function GroupSession() {
                 </View>
             );
         }
-        // session_setup 不再渲染个人挑战选择器
         return null;
     };
 
@@ -899,7 +893,6 @@ export default function GroupSession() {
         if (stage === "challenge_setup") {
             return (
                 <>
-                    <Text style={styles.durationPickerTitle}>⏰Set Challenge Time</Text>
                     {isHost ? (
                         <DurationPicker
                             h={challengeH}
@@ -920,7 +913,6 @@ export default function GroupSession() {
         if (stage === "focus_setup") {
             return (
                 <>
-                    <Text style={styles.durationPickerTitle}>⏰Set Focus Time</Text>
                     {isHost ? (
                         <DurationPicker
                             h={focusH}
@@ -945,7 +937,7 @@ export default function GroupSession() {
         <View style={styles.screen}>
             {stage === "focus_setup" || stage === "challenge_setup" ? (
                 <>
-                    <View style={styles.header}>
+                    <View style={[styles.header, {marginRight: -20}]}>
                         <Text style={styles.headerTag}>{tag}</Text>
                         <Text style={styles.headerTitle}>{title}</Text>
                         <Text style={styles.headerSubtitle}>{subtitle}</Text>

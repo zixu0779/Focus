@@ -28,6 +28,7 @@ import AppButton from "@/shared/components/AppButton";
 import {DEFAULT_CHALLENGES} from "@/shared/constants";
 import AppCheckBox from "@/shared/components/AppCheckBox";
 import {ExpandableCard} from "@/shared/components/ExpandableCard";
+import {useNotice} from "@/shared/components/FloatingNotice";
 
 // ---------------- types ----------------
 export type Stage =
@@ -87,6 +88,7 @@ const pickChallenge = () => CHALLENGES[Math.floor(Math.random() * CHALLENGES.len
 export default function PersonalSession() {
     const navigation = useNavigation<any>();
     const isFocused = useIsFocused();
+    const { show } = useNotice();
 
     // app state
     const appStateRef = useRef<AppStateStatus>(AppState.currentState);
@@ -476,6 +478,10 @@ export default function PersonalSession() {
     }
 
     function gotoGroupSetup() {
+        if (focusH * 3600 + focusM * 60 + focusS <= 0) {
+            show("Cannot start with 0 focus time");
+            return;
+        }
         navigation.navigate("GroupSetup", {
             focusH, focusM, focusS,
             challengePoolId: selectedCIds ?? null,
@@ -582,9 +588,7 @@ export default function PersonalSession() {
     const [containerY, setContainerY] = useState(0);
     const [topBlockH, setTopBlockH] = useState(0);
     const [ctaY, setCtaY] = useState(0);
-    const [contentH, setContentH] = useState(0);
     const visibleInfoH = Math.max(0, ctaY - containerY - topBlockH);
-    const canScroll = contentH > visibleInfoH;
 
     const runningTitleBottomY = 180, challengeCardTop2CTA = 120;
     const [runningBox, setRunningBox] = useState<{ y: number; h: number }>({ y: 0, h: 0 });
@@ -628,7 +632,7 @@ export default function PersonalSession() {
                         <AppButton label="Skip Challenge" onPress={skipChallenge}/>
                     </View>
                     <View style={styles.btnCell}>
-                        <AppButton label="Challenge Finished" onPress={closePhaseAndCommit}/>
+                        <AppButton label="Challenge Finished" onPress={closePhaseAndCommit} style={{paddingHorizontal: 10}}/>
                     </View>
                     <View style={styles.btnCell}>
                         <AppButton label={ending ? "Ending Session..." : "End Session"} onPress={endSession}
@@ -644,6 +648,10 @@ export default function PersonalSession() {
                         <AppButton
                             label={"Start Solo"} loading={starting}
                             onPress={async () => {
+                                if (focusH * 3600 + focusM * 60 + focusS <= 0) {
+                                    show("Cannot start with 0 focus time");
+                                    return;
+                                }
                                 try {
                                     setStarting(true);
                                     await persistSubpoolIfNeeded();
@@ -657,9 +665,6 @@ export default function PersonalSession() {
                     </View>
                     <View style={styles.btnCell}>
                         <AppButton label={"Start Group"} onPress={gotoGroupSetup} />
-                    </View>
-                    <View style={styles.btnCell}>
-                        <AppButton label={"Schedule"} disabled />
                     </View>
                 </>
             );
@@ -760,17 +765,15 @@ export default function PersonalSession() {
 
     const renderInfoCard = () => {
         const cardsWrap = (children: React.ReactNode) => (
-            <ScrollView
-                scrollEnabled={canScroll}
-                bounces={canScroll}
-                overScrollMode={canScroll ? 'always' : 'never'}
-                keyboardShouldPersistTaps="handled"
-                contentContainerStyle={styles.setupScrollContent}
-                onContentSizeChange={(w, h) => setContentH(h)}
-                nestedScrollEnabled
-            >
-                {children}
-            </ScrollView>
+            <View style={{ height: Math.max(0, visibleInfoH), overflow: 'hidden' }}>
+                  <ScrollView
+                    keyboardShouldPersistTaps="handled"
+                    contentContainerStyle={styles.setupScrollContent}
+                    showsVerticalScrollIndicator={false}
+                  >
+                    {children}
+                  </ScrollView>
+            </View>
         );
         if (stage === "session_setup") {
             return cardsWrap(
@@ -873,7 +876,7 @@ export default function PersonalSession() {
         <View style={styles.screen}>
             {stage === "session_setup" || stage === "focus_setup" || stage === "challenge_setup" ? (
                 <>
-                    <View style={styles.header}>
+                    <View style={[styles.header, {marginRight: -20}]}>
                         <Text style={styles.headerTag}>{tag}</Text>
                         <Text style={styles.headerTitle}>{title}</Text>
                         <Text style={styles.headerSubtitle}>{subtitle}</Text>
