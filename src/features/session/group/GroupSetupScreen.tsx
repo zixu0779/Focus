@@ -1,4 +1,4 @@
-import React, {useEffect, useMemo, useRef, useState} from "react";
+import React, {useEffect, useLayoutEffect, useMemo, useRef, useState} from "react";
 import {View, Text, TextInput, TouchableOpacity, FlatList, ActivityIndicator} from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { useNavigation, useRoute } from "@react-navigation/native";
@@ -21,6 +21,7 @@ import {lobbyDocRef} from "@/features/session/group/groupSessionDocHelpers";
 import AppInlineButton from "@/shared/components/AppInlineButton";
 import AppButton from "@/shared/components/AppButton";
 import {genId} from "@/features/session";
+import HeaderBackButton from "@/shared/components/HeaderBackButton";
 
 export default function GroupSetupScreen() {
     const nav = useNavigation<any>();
@@ -352,7 +353,8 @@ export default function GroupSetupScreen() {
 
     return (
         <View style={styles.screen}>
-            <View style={styles.header}>
+            <View style={[styles.header, {paddingTop: 40}]}>
+                <HeaderBackButton targetRoute={"SessionHome"}/>
                 <Text style={styles.headerTag}>{"Gather your team"}</Text>
                 <Text style={styles.headerTitle}>{"Group Session"}</Text>
                 <Text style={styles.headerSubtitle}>{"Who’s in? Choose a group and invite."}</Text>

@@ -60,6 +60,7 @@ export interface SessionSummary {
     challengesDone: number;
     pointsEarned: number;
     challengeSubpool: string[];
+
 }
 
 export interface ChallengePool {

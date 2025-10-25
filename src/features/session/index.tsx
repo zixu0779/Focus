@@ -40,19 +40,19 @@ export type Stage =
 // ---------------- utils ----------------
 export const genId = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
 
-const pad2 = (n: number) => (n < 10 ? `0${n}` : String(n));
-function splitSeconds(ms: number) {
+export const pad2 = (n: number) => (n < 10 ? `0${n}` : String(n));
+export function splitSeconds(ms: number) {
     const sec = Math.max(0, Math.ceil(ms / 1000));
     const h = Math.floor(sec / 3600);
     const m = Math.floor((sec % 3600) / 60);
     const s = sec % 60;
     return {h, m, s};
 }
-function formatHMS(ms: number) {
+export function formatHMS(ms: number) {
     const { h, m, s } = splitSeconds(ms);
     return { h: pad2(h), m: pad2(m), s: pad2(s) };
 }
-function formatHumanTime(ms: number) {
+export function formatHumanTime(ms: number) {
     const { h, m, s } = splitSeconds(ms);
     return `${h > 0 ? `${h}h ` : ""}${m > 0 ? `${m}m ` : ""}${s}s`.trim();
 }
@@ -215,7 +215,7 @@ export default function PersonalSession() {
 
                 console.log(stillActive)
                 if (stillActive) {
-                    navigation.replace("GroupSession", { groupId, sid, totalMs: 0 });
+                    navigation.navigate("GroupSession", { groupId, sid, totalMs: 0 });
                 } else {
                     await deleteDoc(doc(db, "users", uid, "state", "groupCurrent"));
                 }
@@ -470,12 +470,13 @@ export default function PersonalSession() {
         } catch (e: any) {
             alertError(e, "Failed to end session");
         } finally {
+            navigation.replace("SessionReview", { kind: "personal", sid: session.summaryId });
             setEnding(false);
         }
     }
 
     function gotoGroupSetup() {
-        navigation.replace("GroupSetup", {
+        navigation.navigate("GroupSetup", {
             focusH, focusM, focusS,
             challengePoolId: selectedCIds ?? null,
         });
@@ -840,7 +841,6 @@ export default function PersonalSession() {
         if (stage === "challenge_setup") {
             return (
                 <>
-                    <Text style={styles.durationPickerTitle}>⏰Set Challenge Time</Text>
                     <DurationPicker
                         h={challengeH} m={challengeM} s={challengeS}
                         onChange={(h, m, s) => { setChallengeH(h); setChallengeM(m); setChallengeS(s); }}
@@ -851,7 +851,6 @@ export default function PersonalSession() {
         if (stage === "session_setup" || stage === "focus_setup") {
             return (
                 <>
-                    <Text style={styles.durationPickerTitle}>⏰Set Focus Time</Text>
                     <DurationPicker
                         h={focusH} m={focusM} s={focusS}
                         onChange={(h, m, s) => { setFocusH(h); setFocusM(m); setFocusS(s); }}

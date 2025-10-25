@@ -15,7 +15,6 @@ import {
 } from "firebase/firestore";
 import {
     TimerDoc,
-    SessionSummary,
     ChallengePool,
     Commit,
     GroupSessionSummary,
@@ -33,6 +32,7 @@ import { sessionStyles as styles } from "@/shared/styles/SessionStyle";
 import AppButton from "@/shared/components/AppButton";
 import { ExpandableCard } from "@/shared/components/ExpandableCard";
 import {DEFAULT_CHALLENGES} from "@/shared/constants";
+import {formatHMS, formatHumanTime, splitSeconds} from "@/features/session";
 
 // ---------------- types ----------------
 export type Stage =
@@ -56,36 +56,19 @@ function pickRandom<T>(arr: T[]): T | null {
     return (arr[idx] ?? null) as T | null;
 }
 
-const pad2 = (n: number) => (n < 10 ? `0${n}` : String(n));
-function splitSeconds(ms: number) {
-    const sec = Math.max(0, Math.ceil(ms / 1000));
-    const h = Math.floor(sec / 3600);
-    const m = Math.floor((sec % 3600) / 60);
-    const s = sec % 60;
-    return { h, m, s };
-}
-function formatHMS(ms: number) {
-    const { h, m, s } = splitSeconds(ms);
-    return { h: pad2(h), m: pad2(m), s: pad2(s) };
-}
-function formatHumanTime(ms: number) {
-    const { h, m, s } = splitSeconds(ms);
-    return `${h > 0 ? `${h}h ` : ""}${m > 0 ? `${m}m ` : ""}${s}s`.trim();
-}
-
-function calcUsedMs(data: TimerDoc | null, now: number) {
+function calcUsedMs(data: GroupTimerDoc | null, now: number) {
     if (!data) return 0;
     const base = data.accumulatedMs || 0;
     if (data.runState === "running" && data.recentStartAt) return base + Math.max(0, now - data.recentStartAt);
     return base;
 }
-function calcRemainMs(data: TimerDoc | null, now: number) {
+function calcRemainMs(data: GroupTimerDoc | null, now: number) {
     if (!data) return 0;
     return Math.max(0, (data.targetDurMs || 0) - calcUsedMs(data, now));
 }
 
-function computeStageByRemain(s: TimerDoc | null, _remainMs: number): Stage {
-    if (!s) return "focus_setup"; // 没有 current 文档时，先停在 setup，避免空跑导致 0s
+function computeStageByRemain(s: GroupTimerDoc | null, _remainMs: number): Stage {
+    if (!s) return "focus_setup";
     const ended = Boolean(s.closedAt);
     if (s.mode === "focus") return ended ? "challenge_setup" : "focus_running";
     if (s.mode === "challenge") return ended ? "focus_setup" : "challenge_running";
@@ -110,7 +93,7 @@ export default function GroupSession() {
     }, []);
 
     // session state（group current）
-    const [session, setSession] = useState<TimerDoc | null>(null);
+    const [session, setSession] = useState<GroupTimerDoc | null>(null);
     const [starting, setStarting] = useState(false);
     const [ending, setEnding] = useState(false);
 
@@ -194,7 +177,7 @@ export default function GroupSession() {
         }
         scheduledKeyRef.current = null;
     }, []);
-    const schedulePhaseEndNotification = useCallback((data: TimerDoc, logicalNow: number) => {
+    const schedulePhaseEndNotification = useCallback((data: GroupTimerDoc, logicalNow: number) => {
         const remain = calcRemainMs(data, logicalNow);
         if (data.closedAt || data.runState !== "running" || remain <= 0) return;
         const fireDate = new Date(logicalNow + remain);
@@ -259,7 +242,7 @@ export default function GroupSession() {
 
         const ref = doc(db, "groups", groupId, "sessions", "current");
         return onSnapshot(ref, (snap) => {
-            const data = (snap.data() as TimerDoc) || null;
+            const data = (snap.data() as GroupTimerDoc) || null;
             setSession(data);
             if (data) {
                 optimisticRef.current = null;
@@ -293,7 +276,7 @@ export default function GroupSession() {
                 setSumPoints(sum.pointsEarned ?? 0);
                 if (sum.finishedAt) {
                     clearMyGroupPointer().catch(() => {});
-                    if (!isHost) nav.replace("PersonalHome");
+                    if (!isHost) nav.replace("SessionReview");
                 }
                 if (subpool) return;
                 const spIds = (sum as any).challengeSubpool ?? [];
@@ -380,7 +363,6 @@ export default function GroupSession() {
                 hostId,
                 sessionId: sid,
                 startedAt: Date.now(),
-                // 用 increment(0) 确保字段存在但不重置累计值
                 focusTotalMs: increment(0),
                 challengesDone: increment(0),
                 pointsEarned: increment(0),
@@ -553,7 +535,6 @@ export default function GroupSession() {
     }
 
     async function endSession() {
-        if (!session) return;
         try {
             setEnding(true);
             await clearScheduledNotification();
@@ -569,9 +550,10 @@ export default function GroupSession() {
             } else {
                 // participants also update theirs
             }
+            const stateDocRef = doc(db, "users", auth.currentUser!.uid, "state", "lobbyGroup");
+            await deleteDoc(stateDocRef);
             await syncGroupSummaryToUser(groupId, sid, finishedAt);
             await clearMyGroupPointer().catch(() => {});
-            nav.replace("PersonalHome");
 
             if (!isFocused || !appActive) {
                 try {
@@ -588,6 +570,7 @@ export default function GroupSession() {
         } catch (e: any) {
             alertError(e, "Failed to end session");
         } finally {
+            nav.replace("SessionReview", { kind: "group", groupId, sid });
             setEnding(false);
         }
     }
@@ -697,8 +680,7 @@ export default function GroupSession() {
     const visibleInfoH = Math.max(0, ctaY - containerY - topBlockH);
     const canScroll = contentH > visibleInfoH;
 
-    const runningTitleBottomY = 180,
-        challengeCardTop2CTA = 120;
+    const challengeCardTop2CTA = 120;
     const [runningBox, setRunningBox] = useState<{ y: number; h: number }>({ y: 0, h: 0 });
     const runningChallengeCardTopY = useMemo(() => ctaY - challengeCardTop2CTA, [ctaY]);
 

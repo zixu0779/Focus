@@ -79,7 +79,7 @@ export const baseStyles = StyleSheet.create({
         elevation: 2,
     },
     cardHeader: {
-        fontSize: 25,
+        fontSize: 24,
         fontWeight: fontWeights.bold,
         marginBottom: 8
     },
