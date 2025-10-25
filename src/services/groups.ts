@@ -3,7 +3,7 @@ import {
     where, writeBatch, increment
 } from "firebase/firestore";
 import { auth, db } from "@/shared/firebase";
-import {GroupDoc, MembershipDoc, WithId} from "@/shared/types/models";
+import {GroupDoc, MembershipDoc, UserDoc, WithId} from "@/shared/types/models";
 import {membershipDocRef, membershipsRef} from "@/services/memberships";
 
 export const groupsRef = () => collection(db, "groups");
@@ -20,6 +20,8 @@ export async function createGroup(name: string) {
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
         memberCount: 1,
+        totalChallenges: 0,
+        timeStudied: 0,
     } as Partial<GroupDoc>);
 
     const mRef = membershipDocRef(gRef.id, u.uid);
@@ -87,6 +89,72 @@ export async function leaveGroup(groupId: string) {
 
 // Return my groups: a list consist of (gid + GroupDoc)
 export function subscribeMyGroups(
+    cb: (rows: Array<WithId<GroupDoc>>) => void,
+    onError?: (e: any) => void
+) {
+    const u = auth.currentUser;
+    if (!u) { cb([]); return () => {}; }
+
+    const q = query(membershipsRef(), where("uid", "==", u.uid));
+    const unsub = onSnapshot(q, async (snap) => {
+        const groupIds = snap.docs.map((d) => (d.data() as any).groupId as string);
+        if (groupIds.length === 0) { cb([]); return; }
+
+        const rows: Array<WithId<GroupDoc>> = [];
+        await Promise.all(
+            groupIds.map(async (gid) => {
+                const g = await getDoc(doc(db, "groups", gid));
+                if (g.exists())
+                {
+                    const data = g.data() as GroupDoc;
+                    rows.push({ id: g.id, ...data });
+                }
+            })
+        );
+        cb(rows);
+    }, onError);
+
+    return () => unsub();
+}
+
+// Return group members: a list consist of (uid + UserDoc)
+export function subscribeGroupMembers(
+    groupId: string,
+    cb: (rows: Array<WithId<UserDoc>>) => void,
+    onError?: (e: any) => void
+) {
+    const u = auth.currentUser;
+    if (!u) { cb([]); return () => {}; }
+
+    const q = query(membershipsRef(), where("groupId", "==", groupId));
+    const unsub = onSnapshot(q, async (snap) => {
+        const memberships = snap.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as MembershipDoc),
+        }));
+        if (memberships.length === 0) { cb([]); return; }
+        
+        const userIds = [...new Set(memberships.map((m) => m.uid))];
+
+        const rows: Array<WithId<UserDoc>> = [];
+        await Promise.all(
+            userIds.map(async (uid) => {
+                const u = await getDoc(doc(db, "users", uid));
+                if (u.exists())
+                {
+                    const data = u.data() as UserDoc;
+                    rows.push({ id: u.id, ...data });
+                }
+            })
+        );
+        cb(rows);
+    }, onError);
+
+    return () => unsub();
+}
+
+// TODO: Return my sessions: a list consist of user sessions
+export function subscribeMySessions(
     cb: (rows: Array<WithId<GroupDoc>>) => void,
     onError?: (e: any) => void
 ) {

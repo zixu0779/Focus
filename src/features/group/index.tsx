@@ -72,21 +72,15 @@ export default function GroupScreen() {
             alertError(e, "Failed to copy");
         }
     };
-
-    type GroupItem = {
-        name: string;
-        memberCount?: number;
-        id: string;
-    }
-
+    
     // Render group for FlatList
-    const renderGroup = ({item}: {item: GroupItem}) => (
-        <TouchableOpacity style={styles.groupCard} onPress={() => nav.navigate("ViewGroup")}>
-            <View style={styles.textRow}>
-                <Text style={styles.groupName}>{item.name}</Text>
-                <Text style={styles.groupMembers}>Members: {item.memberCount ?? "-"}</Text>
-            </View>
+    const renderGroup = ({item}: {item: WithId<GroupDoc>}) => (
+        <TouchableOpacity style={styles.groupCard} onPress={() => nav.navigate("GroupView", { groupData: item })}>
+            <Text style={styles.groupName}>{item.name}</Text>
+            
             <View style={styles.iconRow}>
+                <Text style={styles.groupMembers}>Members: {item.memberCount ?? "-"}</Text>
+
                 <TouchableOpacity onPress={() => copyGroupId(item.id)}>
                     <MaterialIcons name="content-copy" size={22} color="black" style={styles.icon} />
                 </TouchableOpacity>
@@ -96,6 +90,18 @@ export default function GroupScreen() {
                 </TouchableOpacity>
             </View>
         </TouchableOpacity>
+    );
+    
+    // Buttons
+    const Buttons = () => (
+        <View style={styles.buttonRow}>
+            <TouchableOpacity style={styles.button} onPress={() => setShowJoin(true)}>
+                <Text style={styles.buttonText}>Join a group</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.button} onPress={() => setShowCreate(true)}>
+                <Text style={styles.buttonText}>Create new group</Text>
+            </TouchableOpacity>
+        </View>
     );
 
     return (
@@ -107,33 +113,29 @@ export default function GroupScreen() {
                 <Text style={styles.bigTitle}>Group</Text>
                 <Text style={styles.subtitle}>Want to meet your group friends?</Text>
             </View>
-
-            {/* Buttons */}
-            <View style={styles.buttonRow}>
-                <TouchableOpacity style={styles.button} onPress={() => setShowJoin(true)}>
-                    <Text style={styles.buttonText}>Join a group</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.button} onPress={() => setShowCreate(true)}>
-                    <Text style={styles.buttonText}>Create new group</Text>
-                </TouchableOpacity>
-            </View>
-
+            
             {/* Groups List */}
             {!uid ? (
-                <Text>Please sign in.</Text>
+                <Text style={styles.noGroup}>Please sign in.</Text>
             ) : loading ? (
                 <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
                     <ActivityIndicator />
                 </View>
             ) : items.length === 0 ? (
-                <Text>You haven’t joined any groups yet. Create or join one to get started.</Text>
+                <View>
+                    <Buttons />
+                    <Text style={styles.noGroup}>You haven’t joined any groups yet. Create or join one to get started.</Text>
+                </View>
             ) : (
-                <FlatList
-                    data={items}
-                    keyExtractor={(item) => item.id}
-                    renderItem={renderGroup}
-                    contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 10 }}
-                />
+                <View>
+                    <Buttons />
+                    <FlatList
+                        data={items}
+                        keyExtractor={(item) => item.id}
+                        renderItem={renderGroup}
+                        contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 10 }}
+                    />
+                </View>
             )}
 
             {/* Create group */}

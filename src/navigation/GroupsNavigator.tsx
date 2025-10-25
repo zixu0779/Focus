@@ -1,16 +1,19 @@
 import React from "react";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import GroupList from "@/features/group";
-import ViewGroup from "@/features/group/GroupView";
+import { GroupDoc, UserDoc, WithId } from "@/shared/types/models";
+import GroupView from "@/features/group/GroupView";
+import GroupUser from "@/features/group/GroupUser";
 
-type GroupStackParamList = {
+export type GroupStackParamList = {
     GroupList: undefined;
-    ViewGroup: undefined;
+    GroupView: { groupData: WithId<GroupDoc> };
+    GroupUser: { userData: WithId<UserDoc> };
 };
 
 const GroupStack = createNativeStackNavigator<GroupStackParamList>();
 
-export default function AuthNavigator() {
+export default function GroupsNavigator() {
     return (
         <GroupStack.Navigator initialRouteName="GroupList" 
         screenOptions={{ 
@@ -21,7 +24,8 @@ export default function AuthNavigator() {
             headerTransparent: true,
         }}>
             <GroupStack.Screen name="GroupList" component={GroupList} />
-            <GroupStack.Screen name="ViewGroup" component={ViewGroup} />
+            <GroupStack.Screen name="GroupView" component={GroupView} />
+            <GroupStack.Screen name="GroupUser" component={GroupUser} />
         </GroupStack.Navigator>
     );
 }
