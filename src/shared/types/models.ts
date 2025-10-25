@@ -67,3 +67,36 @@ export interface ChallengePool {
     challengeText: string;
     points: number
 }
+
+export interface GroupTimerDoc extends TimerDoc {
+    // groupId: GID;
+    hostId: UID;
+}
+
+export interface GroupSessionSummary extends SessionSummary {
+    groupId: GID;
+    hostId: UID;
+    participants?: UID[];
+}
+
+export interface Commit {
+    phaseUid: string;
+    ms: number;  // total ms committed in this phase
+    mode: 'idle' | 'focus' | 'challenge';
+    committedAt: number;
+    points: number;
+}
+
+export interface GroupUserSummary {
+    uid: UID;
+
+    joinedAt: number;
+    leftAt?: number | null;
+
+    focusTotalMs: number;
+    challengesDone: number;
+    pointsEarned: number;
+
+    challengeSubpool?: string[];
+}
+

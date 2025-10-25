@@ -10,3 +10,4 @@ export function alertError(e: unknown, title = "Oops") {
 export function alertInfo(title: string, message: string) {
     Alert.alert(title, message);
 }
+// TODO: alert that is above all components

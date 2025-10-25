@@ -3,8 +3,18 @@ import {AppState, AppStateStatus, Button, ScrollView, Text, StyleSheet , View} f
 import { useIsFocused, useNavigation } from "@react-navigation/native";
 import * as Haptics from "expo-haptics";
 import { auth, db } from "@/shared/firebase";
-import {deleteDoc, doc, increment, onSnapshot, setDoc, updateDoc, runTransaction, collection} from "firebase/firestore";
-import {TimerDoc, SessionSummary, ChallengePool} from "@/shared/types/models";
+import {
+    deleteDoc,
+    doc,
+    increment,
+    onSnapshot,
+    setDoc,
+    updateDoc,
+    runTransaction,
+    collection,
+    getDoc
+} from "firebase/firestore";
+import {TimerDoc, SessionSummary, ChallengePool, Commit} from "@/shared/types/models";
 import { alertError } from "@/shared/ui/alerts";
 import {
     cancelOurScheduledPhaseEndNotifications,
@@ -28,7 +38,7 @@ export type Stage =
     | "challenge_running";
 
 // ---------------- utils ----------------
-const genId = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
+export const genId = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
 
 const pad2 = (n: number) => (n < 10 ? `0${n}` : String(n));
 function splitSeconds(ms: number) {
@@ -74,7 +84,7 @@ const CHALLENGES = [
 const pickChallenge = () => CHALLENGES[Math.floor(Math.random() * CHALLENGES.length)];
 
 // ---------------- component ----------------
-export default function SessionScreen() {
+export default function PersonalSession() {
     const navigation = useNavigation<any>();
     const isFocused = useIsFocused();
 
@@ -174,6 +184,46 @@ export default function SessionScreen() {
             } catch {}
         })();
     }, [clearScheduledNotification]);
+
+    useEffect(() => {
+        const uid = auth.currentUser?.uid;
+        if (!uid) return;
+
+        (async () => {
+            try {
+                const ptrSnap = await getDoc(doc(db, "users", uid, "state", "groupCurrent"));
+                if (!ptrSnap.exists()) return;
+
+                const { groupId, sid } = ptrSnap.data() as any;
+                console.log(groupId, sid);
+                if (!groupId || !sid) {
+                    await deleteDoc(ptrSnap.ref); return;
+                }
+
+                const [curSnap, sumSnap] = await Promise.all([
+                    getDoc(doc(db, "groups", groupId, "sessions", "current")),
+                    getDoc(doc(db, "groups", groupId, "sessions", sid)),
+                ]);
+                const cur = curSnap.data() as any | undefined;
+                const sum = sumSnap.data() as any | undefined;
+
+                console.log(cur, sum);
+                const stillActive =
+                    !!cur &&
+                    cur.summaryId === sid &&
+                    !(sum && sum.finishedAt);
+
+                console.log(stillActive)
+                if (stillActive) {
+                    navigation.replace("GroupSession", { groupId, sid, totalMs: 0 });
+                } else {
+                    await deleteDoc(doc(db, "users", uid, "state", "groupCurrent"));
+                }
+            } catch (e) {
+                console.warn("restore group session failed", e);
+            }
+        })();
+    }, [auth.currentUser?.uid]);
 
     // subscribe current session
     useEffect(() => {
@@ -313,7 +363,7 @@ export default function SessionScreen() {
                 mode: cur.mode,
                 committedAt: now,
                 points: pts,
-            } as any);
+            } as Commit);
         });
     }
 
@@ -425,8 +475,10 @@ export default function SessionScreen() {
     }
 
     function gotoGroupSetup() {
-        const durationSec = focusH * 3600 + focusM * 60 + focusS;
-        navigation.navigate("GroupSessionSetup", { durationSec });
+        navigation.replace("GroupSetup", {
+            focusH, focusM, focusS,
+            challengePoolId: selectedCIds ?? null,
+        });
     }
 
     // ---------------- countdown ----------------
