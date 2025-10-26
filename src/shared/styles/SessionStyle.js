@@ -4,7 +4,7 @@ import {baseStyles} from "@/shared/styles/BaseStyle";
 
 const styles = StyleSheet.create({
     durationPickerTitle: {
-        fontSize: 30,
+        fontSize: 24,
         fontWeight: fontWeights.bold,
         alignSelf: "center",
         marginVertical: 8

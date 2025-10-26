@@ -79,7 +79,7 @@ export const baseStyles = StyleSheet.create({
         elevation: 2,
     },
     cardHeader: {
-        fontSize: 25,
+        fontSize: 24,
         fontWeight: fontWeights.bold,
         marginBottom: 8
     },
@@ -98,6 +98,17 @@ export const baseStyles = StyleSheet.create({
     },
     buttonPressed: {
         backgroundColor: colors.btnFocused
+    },
+    inlineButton: {
+        backgroundColor: colors.lightPrimary,
+        borderRadius: 8,
+        paddingVertical: 4,
+        paddingHorizontal: 8,
+    },
+    inlineButtonText: {
+        color: "black",
+        fontWeight: fontWeights.bold,
+        fontSize: 16
     },
     disabled: { opacity: 0.5 },
 });

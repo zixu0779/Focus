@@ -3,8 +3,18 @@ import {AppState, AppStateStatus, Button, ScrollView, Text, StyleSheet , View} f
 import { useIsFocused, useNavigation } from "@react-navigation/native";
 import * as Haptics from "expo-haptics";
 import { auth, db } from "@/shared/firebase";
-import {deleteDoc, doc, increment, onSnapshot, setDoc, updateDoc, runTransaction, collection} from "firebase/firestore";
-import {TimerDoc, SessionSummary, ChallengePool} from "@/shared/types/models";
+import {
+    deleteDoc,
+    doc,
+    increment,
+    onSnapshot,
+    setDoc,
+    updateDoc,
+    runTransaction,
+    collection,
+    getDoc
+} from "firebase/firestore";
+import {TimerDoc, SessionSummary, ChallengePool, Commit} from "@/shared/types/models";
 import { alertError } from "@/shared/ui/alerts";
 import {
     cancelOurScheduledPhaseEndNotifications,
@@ -18,6 +28,7 @@ import AppButton from "@/shared/components/AppButton";
 import {DEFAULT_CHALLENGES} from "@/shared/constants";
 import AppCheckBox from "@/shared/components/AppCheckBox";
 import {ExpandableCard} from "@/shared/components/ExpandableCard";
+import {useNotice} from "@/shared/components/FloatingNotice";
 
 // ---------------- types ----------------
 export type Stage =
@@ -28,21 +39,21 @@ export type Stage =
     | "challenge_running";
 
 // ---------------- utils ----------------
-const genId = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
+export const genId = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
 
-const pad2 = (n: number) => (n < 10 ? `0${n}` : String(n));
-function splitSeconds(ms: number) {
+export const pad2 = (n: number) => (n < 10 ? `0${n}` : String(n));
+export function splitSeconds(ms: number) {
     const sec = Math.max(0, Math.ceil(ms / 1000));
     const h = Math.floor(sec / 3600);
     const m = Math.floor((sec % 3600) / 60);
     const s = sec % 60;
     return {h, m, s};
 }
-function formatHMS(ms: number) {
+export function formatHMS(ms: number) {
     const { h, m, s } = splitSeconds(ms);
     return { h: pad2(h), m: pad2(m), s: pad2(s) };
 }
-function formatHumanTime(ms: number) {
+export function formatHumanTime(ms: number) {
     const { h, m, s } = splitSeconds(ms);
     return `${h > 0 ? `${h}h ` : ""}${m > 0 ? `${m}m ` : ""}${s}s`.trim();
 }
@@ -74,9 +85,10 @@ const CHALLENGES = [
 const pickChallenge = () => CHALLENGES[Math.floor(Math.random() * CHALLENGES.length)];
 
 // ---------------- component ----------------
-export default function SessionScreen() {
+export default function PersonalSession() {
     const navigation = useNavigation<any>();
     const isFocused = useIsFocused();
+    const { show } = useNotice();
 
     // app state
     const appStateRef = useRef<AppStateStatus>(AppState.currentState);
@@ -174,6 +186,46 @@ export default function SessionScreen() {
             } catch {}
         })();
     }, [clearScheduledNotification]);
+
+    useEffect(() => {
+        const uid = auth.currentUser?.uid;
+        if (!uid) return;
+
+        (async () => {
+            try {
+                const ptrSnap = await getDoc(doc(db, "users", uid, "state", "groupCurrent"));
+                if (!ptrSnap.exists()) return;
+
+                const { groupId, sid } = ptrSnap.data() as any;
+                console.log(groupId, sid);
+                if (!groupId || !sid) {
+                    await deleteDoc(ptrSnap.ref); return;
+                }
+
+                const [curSnap, sumSnap] = await Promise.all([
+                    getDoc(doc(db, "groups", groupId, "sessions", "current")),
+                    getDoc(doc(db, "groups", groupId, "sessions", sid)),
+                ]);
+                const cur = curSnap.data() as any | undefined;
+                const sum = sumSnap.data() as any | undefined;
+
+                console.log(cur, sum);
+                const stillActive =
+                    !!cur &&
+                    cur.summaryId === sid &&
+                    !(sum && sum.finishedAt);
+
+                console.log(stillActive)
+                if (stillActive) {
+                    navigation.navigate("GroupSession", { groupId, sid, totalMs: 0 });
+                } else {
+                    await deleteDoc(doc(db, "users", uid, "state", "groupCurrent"));
+                }
+            } catch (e) {
+                console.warn("restore group session failed", e);
+            }
+        })();
+    }, [auth.currentUser?.uid]);
 
     // subscribe current session
     useEffect(() => {
@@ -313,7 +365,7 @@ export default function SessionScreen() {
                 mode: cur.mode,
                 committedAt: now,
                 points: pts,
-            } as any);
+            } as Commit);
         });
     }
 
@@ -420,13 +472,20 @@ export default function SessionScreen() {
         } catch (e: any) {
             alertError(e, "Failed to end session");
         } finally {
+            navigation.replace("SessionReview", { kind: "personal", sid: session.summaryId });
             setEnding(false);
         }
     }
 
     function gotoGroupSetup() {
-        const durationSec = focusH * 3600 + focusM * 60 + focusS;
-        navigation.navigate("GroupSessionSetup", { durationSec });
+        if (focusH * 3600 + focusM * 60 + focusS <= 0) {
+            show("Cannot start with 0 focus time");
+            return;
+        }
+        navigation.navigate("GroupSetup", {
+            focusH, focusM, focusS,
+            challengePoolId: selectedCIds ?? null,
+        });
     }
 
     // ---------------- countdown ----------------
@@ -529,9 +588,7 @@ export default function SessionScreen() {
     const [containerY, setContainerY] = useState(0);
     const [topBlockH, setTopBlockH] = useState(0);
     const [ctaY, setCtaY] = useState(0);
-    const [contentH, setContentH] = useState(0);
     const visibleInfoH = Math.max(0, ctaY - containerY - topBlockH);
-    const canScroll = contentH > visibleInfoH;
 
     const runningTitleBottomY = 180, challengeCardTop2CTA = 120;
     const [runningBox, setRunningBox] = useState<{ y: number; h: number }>({ y: 0, h: 0 });
@@ -575,7 +632,7 @@ export default function SessionScreen() {
                         <AppButton label="Skip Challenge" onPress={skipChallenge}/>
                     </View>
                     <View style={styles.btnCell}>
-                        <AppButton label="Challenge Finished" onPress={closePhaseAndCommit}/>
+                        <AppButton label="Challenge Finished" onPress={closePhaseAndCommit} style={{paddingHorizontal: 10}}/>
                     </View>
                     <View style={styles.btnCell}>
                         <AppButton label={ending ? "Ending Session..." : "End Session"} onPress={endSession}
@@ -591,6 +648,10 @@ export default function SessionScreen() {
                         <AppButton
                             label={"Start Solo"} loading={starting}
                             onPress={async () => {
+                                if (focusH * 3600 + focusM * 60 + focusS <= 0) {
+                                    show("Cannot start with 0 focus time");
+                                    return;
+                                }
                                 try {
                                     setStarting(true);
                                     await persistSubpoolIfNeeded();
@@ -604,9 +665,6 @@ export default function SessionScreen() {
                     </View>
                     <View style={styles.btnCell}>
                         <AppButton label={"Start Group"} onPress={gotoGroupSetup} />
-                    </View>
-                    <View style={styles.btnCell}>
-                        <AppButton label={"Schedule"} disabled />
                     </View>
                 </>
             );
@@ -707,17 +765,15 @@ export default function SessionScreen() {
 
     const renderInfoCard = () => {
         const cardsWrap = (children: React.ReactNode) => (
-            <ScrollView
-                scrollEnabled={canScroll}
-                bounces={canScroll}
-                overScrollMode={canScroll ? 'always' : 'never'}
-                keyboardShouldPersistTaps="handled"
-                contentContainerStyle={styles.setupScrollContent}
-                onContentSizeChange={(w, h) => setContentH(h)}
-                nestedScrollEnabled
-            >
-                {children}
-            </ScrollView>
+            <View style={{ height: Math.max(0, visibleInfoH), overflow: 'hidden' }}>
+                  <ScrollView
+                    keyboardShouldPersistTaps="handled"
+                    contentContainerStyle={styles.setupScrollContent}
+                    showsVerticalScrollIndicator={false}
+                  >
+                    {children}
+                  </ScrollView>
+            </View>
         );
         if (stage === "session_setup") {
             return cardsWrap(
@@ -788,7 +844,6 @@ export default function SessionScreen() {
         if (stage === "challenge_setup") {
             return (
                 <>
-                    <Text style={styles.durationPickerTitle}>⏰Set Challenge Time</Text>
                     <DurationPicker
                         h={challengeH} m={challengeM} s={challengeS}
                         onChange={(h, m, s) => { setChallengeH(h); setChallengeM(m); setChallengeS(s); }}
@@ -799,7 +854,6 @@ export default function SessionScreen() {
         if (stage === "session_setup" || stage === "focus_setup") {
             return (
                 <>
-                    <Text style={styles.durationPickerTitle}>⏰Set Focus Time</Text>
                     <DurationPicker
                         h={focusH} m={focusM} s={focusS}
                         onChange={(h, m, s) => { setFocusH(h); setFocusM(m); setFocusS(s); }}
@@ -822,7 +876,7 @@ export default function SessionScreen() {
         <View style={styles.screen}>
             {stage === "session_setup" || stage === "focus_setup" || stage === "challenge_setup" ? (
                 <>
-                    <View style={styles.header}>
+                    <View style={[styles.header, {marginRight: -20}]}>
                         <Text style={styles.headerTag}>{tag}</Text>
                         <Text style={styles.headerTitle}>{title}</Text>
                         <Text style={styles.headerSubtitle}>{subtitle}</Text>

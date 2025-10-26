@@ -1,13 +1,12 @@
 import React from "react";
 import {BottomTabNavigationOptions, createBottomTabNavigator} from "@react-navigation/bottom-tabs";
-import { Image } from "react-native";
 import Home from "@/features/home";
 import Group from "@/navigation/GroupsNavigator";
 import Leaderboard from "@/features/leaderboard";
 import Profile from "@/features/profile";
-import Session from "@/features/session";
 import Feather from '@expo/vector-icons/Feather';
 import { colors, fontWeights } from "@/shared/styles/themes";
+import SessionStack from "@/features/session/SessionStack";
 
 type MainTabParamList = {
     Home: undefined;
@@ -47,7 +46,7 @@ export default function MainTabs() {
         <Tabs.Navigator screenOptions={tabScreenOptions}>
             <Tabs.Screen name="Home" component={Home} options={withIcon("home")}/>
             <Tabs.Screen name="Group" component={Group} options={withIcon("users")}/>
-            <Tabs.Screen name="Session" component={Session} options={withIcon("clock")}/>
+            <Tabs.Screen name="Session" component={SessionStack} options={withIcon("clock")}/>
             <Tabs.Screen name="Leaderboard" component={Leaderboard} options={withIcon("bar-chart-2")}/>
             <Tabs.Screen name="Profile" component={Profile} options={withIcon("user")}/>
         </Tabs.Navigator>
