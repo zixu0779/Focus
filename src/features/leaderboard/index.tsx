@@ -72,10 +72,9 @@ export default function LeaderboardScreen() {
   // --- UI ---
   return (
     <View style={baseStyles.screen}>
-      {/* Header: identical container as Home */}
+      {/* Header */}
       <View style={baseStyles.header}>
         <Text style={baseStyles.headerTag}>Make it to the top</Text>
-        {/* If you have headerTitle/subtitle in baseStyles (used on Home), use them for perfect match */}
         {("headerTitle" in baseStyles ? (
           <>
             {/* @ts-ignore - index signature for style map */}
@@ -93,7 +92,6 @@ export default function LeaderboardScreen() {
         ))}
       </View>
 
-      {/* Body matches Home spacing; background inherits from baseStyles.screen */}
       <View style={styles.pageBody}>
         {/* Group pills */}
         <View style={styles.pillsRow}>
@@ -165,11 +163,9 @@ function renderRankBadge(rank: number) {
 
 /** ---- styles ---- */
 const styles = StyleSheet.create({
-  // Fallback title/subtitle if you don’t have them in baseStyles:
   heroTitle: { color: "white", fontSize: 44, fontWeight: "800", letterSpacing: 0.5 },
   heroSubtitle: { color: "white", fontSize: 16, opacity: 0.85, marginTop: 10 },
 
-  // Body spacing mirrors Home's container (no extra margins around header)
   pageBody: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 28 },
 
   pillsRow: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginBottom: 16 },
