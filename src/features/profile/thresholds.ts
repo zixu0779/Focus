@@ -1,10 +1,10 @@
 // src/features/profile/thresholds.ts
 
 export const BADGES = [
-  { id: "reader", name: "Reader", threshold: 0, icon: require("../../../assets/icon/User.png") },
-  { id: "night_owl", name: "Night Owl", threshold: 30, icon: require("../../../assets/icon/Home.png") },
-  { id: "early_bird", name: "Early Bird", threshold: 60, icon: require("../../../assets/icon/Clock.png") },
-  { id: "lion_1", name: "Focus Lion I", threshold: 120, icon: require("../../../assets/icon/Clock.png") },
+  { id: "smile_lion", name: "Smile Lion", threshold: 0, icon: require("../../../assets/badge/lion1.png") },
+  { id: "confuse_lion", name: "Confuse Lion", threshold: 30, icon: require("../../../assets/badge/lion2.png") },
+  { id: "sad_lion", name: "Sad Lion", threshold: 60, icon: require("../../../assets/badge/lion3.png") },
+  { id: "Angry_lion", name: "Angry Lion", threshold: 120, icon: require("../../../assets/badge/lion4.png") },
 //   { id: "lion_2", name: "Focus Lion II", threshold: 240, icon: require("./assets/badge_lion2.png") },
 //   { id: "lion_3", name: "Focus Lion III", threshold: 480, icon: require("./assets/badge_lion3.png") },
 ];

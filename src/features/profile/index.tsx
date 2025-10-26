@@ -4,7 +4,8 @@ import { auth, db } from "@/shared/firebase";
 import { baseStyles } from "@/shared/styles/BaseStyle";
 import { doc, getDoc, getDocs, collection } from "firebase/firestore";
 import { Picker } from "@react-native-picker/picker";
-import { useRouter } from "expo-router";
+import { useRouter, Link } from "expo-router";
+// import { useNavigation } from '@react-navigation/native';
 
 // 
 import { BADGES, TITLES } from "./thresholds";
@@ -83,11 +84,12 @@ export default function Profile() {
     }
   }, [unlockedTitles, selectedTitle]);
 
-  const defaultAvatar = require("../../../assets/icon/User.png");
+  const defaultAvatar = require("../../../assets/badge/lion1.png");
   const selectedBadgeIcon =
     BADGES.find((b) => b.id === selectedBadge)?.icon || defaultAvatar;
 
   const router = useRouter();
+  // const navigation = useNavigation();
 
   // 
   return (
@@ -121,11 +123,13 @@ export default function Profile() {
       {/* Rewards */}
       <View style={styles.card}>
 
-        <View style={{flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 8,}}>
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
           <Text style={styles.cardTitle}>Rewards</Text>
-          <TouchableOpacity onPress={() => router.push("/rewards")}>
-            <Text style={styles.linkText}>See All ›</Text>
-          </TouchableOpacity>
+          <Link href={`/rewards?total=${encodeURIComponent(totalPoints)}`} asChild>
+            <TouchableOpacity>
+              <Text style={styles.linkText}>See All ›</Text>
+            </TouchableOpacity>
+          </Link>
         </View>
 
         {/* Badges */}
