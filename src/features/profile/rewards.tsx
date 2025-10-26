@@ -1,114 +1,120 @@
 import React from "react";
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image,} from "react-native";
-import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { BADGES, TITLES } from "./thresholds";
 import { getUnlockedBadges, getUnlockedTitles } from "./unlock";
 
+import { useNavigation, useRoute } from "@react-navigation/native";
+import type { RouteProp } from "@react-navigation/native";
+import type { ProfileStackParamList } from "@/navigation/ProfileNavigator";
+
+import { baseStyles } from "@/shared/styles/BaseStyle";
+
+type R = RouteProp<ProfileStackParamList, "Rewards">;
+
 export default function RewardsScreen() {
-  const router = useRouter();
-  const params = useLocalSearchParams<{ total?: string }>();
-  const total = Number(params.total ?? 0);
+    const navigation = useNavigation();
+    const { params } = useRoute<R>();
+    const total = params.total;
 
-  // 
-  const unlockedBadges = getUnlockedBadges(total);
-  const unlockedTitles = getUnlockedTitles(total);
+    // 
+    const unlockedBadges = getUnlockedBadges(total);
+    const unlockedTitles = getUnlockedTitles(total);
 
-  // 
-  const isUnlocked = (list: any[], id: string) => list.some((x) => x.id === id);
+    // 
+    const isUnlocked = (list: any[], id: string) => list.some((x) => x.id === id);
 
-  return (
-    <View style={styles.screen}>
-      <Stack.Screen options={{ headerShown: false }} />
+    return (
+        <View style={styles.screen}>
 
-      {/* header */}
-      <View style={styles.hero}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-          <Text style={styles.backIcon}>‹</Text>
-        </TouchableOpacity>
+        {/* header */}
+        <View style={baseStyles.header}>
+                <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+                    <Text style={styles.backIcon}>‹</Text>
+                </TouchableOpacity>
 
-        <Text style={styles.kicker}>Little wins add up</Text>
-        <Text style={styles.title}>Rewards</Text>
-        <Text style={styles.subtitle}>
-          Celebrate your progress with badges and titles!
-        </Text>
-      </View>
-
-      <ScrollView contentContainerStyle={{ padding: 16 }}>
-        {/* 当前积分 */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Current Points:</Text>
-          <Text style={styles.cardValue}>{total} pts</Text>
+            <Text style={styles.kicker}>Little wins add up</Text>
+            <Text style={styles.title}>Rewards</Text>
+            <Text style={styles.subtitle}>
+            Celebrate your progress with badges and titles!
+            </Text>
         </View>
 
-        {/* ====== Badges ====== */}
-        <Text style={styles.sectionH}>Badges</Text>
-        <View style={styles.listCard}>
-          {BADGES.map((b, idx) => {
-            const unlocked = isUnlocked(unlockedBadges, b.id);
-            return (
-              <View
-                key={b.id}
-                style={[styles.row, idx < BADGES.length - 1 && styles.rowDivider]}
-              >
-                <Image source={b.icon} style={styles.badgeIcon} />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.rowTitle}>{b.name}</Text>
-                </View>
+        <ScrollView contentContainerStyle={{ padding: 16 }}>
+            {/* Points */}
+            <View style={styles.card}>
+            <Text style={styles.cardTitle}>Current Points:</Text>
+            <Text style={styles.cardValue}>{total} pts</Text>
+            </View>
 
-                <Text
-                  style={[
-                    styles.pointsNeed,
-                    { color: unlocked ? "#7B4B2A" : "#D14B4B" },
-                  ]}
+            {/* ====== Badges ====== */}
+            <Text style={styles.sectionH}>Badges</Text>
+            <View style={styles.listCard}>
+            {BADGES.map((b, idx) => {
+                const unlocked = isUnlocked(unlockedBadges, b.id);
+                return (
+                <View
+                    key={b.id}
+                    style={[styles.row, idx < BADGES.length - 1 && styles.rowDivider]}
                 >
-                  {b.threshold} pts
-                </Text>
+                    <Image source={b.icon} style={styles.badgeIcon} />
+                    <View style={{ flex: 1 }}>
+                    <Text style={styles.rowTitle}>{b.name}</Text>
+                    </View>
 
-                {unlocked ? (
-                  <Text style={styles.tick}>✓</Text>
-                ) : (
-                  <Text style={styles.lock}>🔒</Text>
-                )}
-              </View>
-            );
-          })}
-        </View>
+                    <Text
+                    style={[
+                        styles.pointsNeed,
+                        { color: unlocked ? "#7B4B2A" : "#D14B4B" },
+                    ]}
+                    >
+                    {b.threshold} pts
+                    </Text>
 
-        {/* ====== Titles ====== */}
-        <Text style={[styles.sectionH, { marginTop: 18 }]}>Title</Text>
-        <View style={styles.listCard}>
-          {TITLES.map((t, idx) => {
-            const unlocked = isUnlocked(unlockedTitles, t.id);
-            return (
-              <View
-                key={t.id}
-                style={[styles.row, idx < TITLES.length - 1 && styles.rowDivider]}
-              >
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.rowTitle}>{t.name}</Text>
+                    {unlocked ? (
+                    <Text style={styles.tick}>✓</Text>
+                    ) : (
+                    <Text style={styles.lock}>🔒</Text>
+                    )}
                 </View>
+                );
+            })}
+            </View>
 
-                <Text
-                  style={[
-                    styles.pointsNeed,
-                    { color: unlocked ? "#7B4B2A" : "#D14B4B" },
-                  ]}
+            {/* ====== Titles ====== */}
+            <Text style={[styles.sectionH, { marginTop: 18 }]}>Title</Text>
+            <View style={styles.listCard}>
+            {TITLES.map((t, idx) => {
+                const unlocked = isUnlocked(unlockedTitles, t.id);
+                return (
+                <View
+                    key={t.id}
+                    style={[styles.row, idx < TITLES.length - 1 && styles.rowDivider]}
                 >
-                  {t.threshold} pts
-                </Text>
+                    <View style={{ flex: 1 }}>
+                    <Text style={styles.rowTitle}>{t.name}</Text>
+                    </View>
 
-                {unlocked ? (
-                  <Text style={styles.tick}>✓</Text>
-                ) : (
-                  <Text style={styles.lock}>🔒</Text>
-                )}
-              </View>
-            );
-          })}
+                    <Text
+                    style={[
+                        styles.pointsNeed,
+                        { color: unlocked ? "#7B4B2A" : "#D14B4B" },
+                    ]}
+                    >
+                    {t.threshold} pts
+                    </Text>
+
+                    {unlocked ? (
+                    <Text style={styles.tick}>✓</Text>
+                    ) : (
+                    <Text style={styles.lock}>🔒</Text>
+                    )}
+                </View>
+                );
+            })}
+            </View>
+        </ScrollView>
         </View>
-      </ScrollView>
-    </View>
-  );
+    );
 }
 
 const styles = StyleSheet.create({

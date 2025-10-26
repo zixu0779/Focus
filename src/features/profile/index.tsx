@@ -7,9 +7,15 @@ import { Picker } from "@react-native-picker/picker";
 import { useRouter, Link } from "expo-router";
 // import { useNavigation } from '@react-navigation/native';
 
-// 
 import { BADGES, TITLES } from "./thresholds";
 import { getUnlockedBadges, getUnlockedTitles } from "./unlock";
+
+import { useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import type { ProfileStackParamList } from "@/navigation/ProfileNavigator";
+
+type Nav = NativeStackNavigationProp<ProfileStackParamList, "Profile">;
+
 
 export default function Profile() {
   const [username, setUsername] = useState<string>("");
@@ -18,6 +24,8 @@ export default function Profile() {
   const [allSessionIds, setAllSessionIds] = useState<string[]>([]);
   const [selectedTitle, setSelectedTitle] = useState<string>("");
   const [selectedBadge, setSelectedBadge] = useState<string>("");
+
+  const navigation = useNavigation<Nav>();
 
   // User information
   useEffect(() => {
@@ -125,11 +133,9 @@ export default function Profile() {
 
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
           <Text style={styles.cardTitle}>Rewards</Text>
-          <Link href={`/rewards?total=${encodeURIComponent(totalPoints)}`} asChild>
-            <TouchableOpacity>
-              <Text style={styles.linkText}>See All ›</Text>
-            </TouchableOpacity>
-          </Link>
+          <TouchableOpacity onPress={() => navigation.navigate("Rewards", { total: totalPoints })}>
+            <Text style={styles.linkText}>See All ›</Text>
+          </TouchableOpacity>
         </View>
 
         {/* Badges */}
