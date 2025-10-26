@@ -1,32 +1,100 @@
-import React from "react";
-import {View, Text, StyleSheet, Image, ScrollView, TouchableOpacity, Button} from "react-native";
-import {auth} from "@/shared/firebase";
+import React, { useEffect, useState } from "react";
+import { View, Text, StyleSheet, Image, ScrollView, TouchableOpacity, Button } from "react-native";
+import { auth, db } from "@/shared/firebase";
+import { baseStyles } from "@/shared/styles/BaseStyle";
+import { doc, getDoc, getDocs, collection, query, where } from "firebase/firestore";
 // import { Picker } from "@react-native-picker/picker";
+
 
 export default function Profile() {
   const [title1, setTitle1] = React.useState("Title1");
   const [title2, setTitle2] = React.useState("Title2");
 
+  const [username, setUsername] = useState<string>("");
+  const [email, setEmail] = useState<string>("");
+  const [totalPoints, setTotalPoints] = useState<number>(0);
+  const [allSessionIds, setAllSessionIds] = useState<string[]>([]);
+
+  // Get users username and email
+  useEffect(() => {
+    const fetchUsername = async () => {
+      const user = auth.currentUser;
+      if (!user) return;
+
+      try {
+        const userRef = doc(db, "users", user.uid);
+        const userSnap = await getDoc(userRef);
+
+        if (userSnap.exists()) {
+          const data = userSnap.data();
+          if (data.username && data.email) {
+            setUsername(data.username);
+            setEmail(user.email ?? data.email ?? "");
+          }
+        } else {
+          console.log("No such user document!");
+        }
+      } catch (err) {
+        console.error("Error fetching username:", err);
+      }
+    };
+    fetchUsername();
+  }, []);
+
+  //
+  useEffect(() => {
+    const fetchSessionsAndPoints = async () => {
+      try {
+        const collections = ["sessions", "group_sessions"];
+        let total = 0;
+        const ids: string[] = [];
+
+        for (const colName of collections) {
+          const ref = collection(db, colName);
+          const snap = await getDocs(ref);
+
+          snap.forEach((doc) => {
+            const data = doc.data();
+            const id = data.sessionId ?? doc.id; // 优先取字段里的 sessionId
+            ids.push(id);
+            total += Number(data.pointsEarned ?? 0);
+          });
+        }
+
+        setAllSessionIds(ids);
+        setTotalPoints(total);
+        console.log("✅ 所有 SessionId:", ids);
+        console.log("✅ 总积分:", total);
+      } catch (err) {
+        console.error("Error fetching sessions:", err);
+      }
+    }; fetchSessionsAndPoints();
+  }, []);
+
+
+
+
   return (
-    <ScrollView style={styles.container}>
+    <ScrollView style={baseStyles.screen}>
       {/* Welcome */}
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.hello}>Hello,</Text>
-          <Text style={styles.username}>Denis ^0^</Text>
-          <Text style={styles.subTitle}>Title1 Title2</Text>
+
+      <View style={[baseStyles.header, { flexDirection: "row", alignItems: "center", justifyContent: "space-between" }]}>
+        <View>          
+          <Text style={baseStyles.headerTag}>Hello,</Text>
+          <Text style={baseStyles.headerTitle}>{username ? username : "User"} ^0^</Text>
+          <Text style={styles.subTitle}>Title1 Title2</Text> 
         </View>
-        <Image
-          source={require("../../../assets/icon/User.png")}
-          style={styles.avatarBig}
-        />
+
+
+        <Image source={require("../../../assets/icon/User.png")} style={styles.avatarBig}/>
       </View>
+      
 
       {/* personal information */}
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Personal Information</Text>
-        <Text style={styles.info}>Email : example@uni.sydney.edu.au</Text>
-        <Text style={styles.info}>id: @siyuan0425</Text>
+        <Text style={styles.info}>Email : {email}</Text>
+        <Text style={styles.info}>🎯 Total Points: {totalPoints}</Text>
       </View>
 
       {/* Avatar  */}
@@ -71,7 +139,12 @@ export default function Profile() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#fefce8" },
+  container: {
+    paddingHorizontal: 20,
+    paddingTop: 28,
+    paddingBottom: 60,
+  },
+
   header: {
     backgroundColor: "#8b5e34",
     flexDirection: "row",
@@ -84,7 +157,7 @@ const styles = StyleSheet.create({
   hello: { color: "#fff", fontSize: 16 },
   username: { color: "#fff", fontSize: 24, fontWeight: "bold" },
   subTitle: { color: "#fff", fontSize: 14, marginTop: 4 },
-  avatarBig: { width: 60, height: 60, borderRadius: 30 },
+  avatarBig: { width: 80, height: 80, borderRadius: 40 },
   card: {
     backgroundColor: "#fff",
     margin: 12,
