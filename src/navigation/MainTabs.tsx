@@ -3,7 +3,7 @@ import {BottomTabNavigationOptions, createBottomTabNavigator} from "@react-navig
 import Home from "@/features/home";
 import Group from "@/navigation/GroupsNavigator";
 import Leaderboard from "@/features/leaderboard";
-import Profile from "@/features/profile";
+import Profile from "@/navigation/ProfileNavigator";
 import Feather from '@expo/vector-icons/Feather';
 import { colors, fontWeights } from "@/shared/styles/themes";
 import SessionStack from "@/features/session/SessionStack";
