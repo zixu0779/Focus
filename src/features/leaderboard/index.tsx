@@ -1,14 +1,22 @@
-import React, {useEffect, useMemo, useState} from "react";
-import {View, Text, FlatList, ActivityIndicator, Pressable, StyleSheet} from "react-native";
-import {GroupDoc, WithId} from "@/shared/types/models";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { View, Text, FlatList, ActivityIndicator, Pressable, StyleSheet, Image } from "react-native";
+import { GroupDoc, WithId } from "@/shared/types/models";
 import {
   subscribeGroupLeaderboardWithUsers,
   subscribeMyGroups,
   type LeaderboardRowWithUser
 } from "@/services";
-import {alertError} from "@/shared/ui/alerts";
+import { alertError } from "@/shared/ui/alerts";
 import { baseStyles } from "@/shared/styles/BaseStyle";
-import { auth } from "@/shared/firebase";
+import { auth, db } from "@/shared/firebase";
+import {
+  doc,
+  onSnapshot,
+  collection,
+  query,
+  where,
+} from "firebase/firestore";
+import { BADGES } from "@/features/profile/thresholds";
 
 export default function LeaderboardScreen() {
   const [groups, setGroups] = useState<Array<WithId<GroupDoc>>>([]);
@@ -17,6 +25,32 @@ export default function LeaderboardScreen() {
 
   const [rows, setRows] = useState<LeaderboardRowWithUser[]>([]);
   const [loading, setLoading] = useState(false);
+
+  // --- live badge sync per user ---
+  const [badgesByUid, setBadgesByUid] = useState<Record<string, string | undefined>>({});
+  const userUnsubsRef = useRef<Map<string, () => void>>(new Map()); // uid -> unsubscribe (user doc)
+
+  // --- live points (personal + group) per user ---
+  const [pointsByUid, setPointsByUid] = useState<Record<string, number | undefined>>({});
+  const pointsUnsubsRef = useRef<Map<string, () => void>>(new Map()); // uid -> unsubscribe (both collections)
+
+  // quick lookup map for badge id -> icon
+  const badgeIconMap = useMemo(() => {
+    const m = new Map<string, any>();
+    for (const b of BADGES) m.set(b.id, b.icon);
+    return m;
+  }, []);
+  const defaultAvatar = BADGES[0]?.icon;
+
+  // cleanup helpers
+  const cleanupUserListeners = () => {
+    userUnsubsRef.current.forEach((u) => { try { u(); } catch {} });
+    userUnsubsRef.current.clear();
+  };
+  const cleanupPointsListeners = () => {
+    pointsUnsubsRef.current.forEach((u) => { try { u(); } catch {} });
+    pointsUnsubsRef.current.clear();
+  };
 
   // Load my groups
   useEffect(() => {
@@ -39,6 +73,13 @@ export default function LeaderboardScreen() {
   useEffect(() => {
     if (!gid) return;
     setLoading(true);
+
+    // clear all listeners when switching group
+    cleanupUserListeners();
+    cleanupPointsListeners();
+    setBadgesByUid({});
+    setPointsByUid({});
+
     const unsub = subscribeGroupLeaderboardWithUsers(
       gid,
       (list) => {
@@ -51,23 +92,146 @@ export default function LeaderboardScreen() {
       },
       100
     );
-    return unsub;
+    return () => {
+      unsub?.();
+      cleanupUserListeners();
+      cleanupPointsListeners();
+    };
   }, [gid]);
+
+  // Subscribe to each member's user doc (badge) and session/group points
+  useEffect(() => {
+    const needed = new Set(rows.map((r) => r.uid));
+
+    // --- clean up listeners for users no longer present
+    userUnsubsRef.current.forEach((unsub, uid) => {
+      if (!needed.has(uid)) {
+        try { unsub(); } catch {}
+        userUnsubsRef.current.delete(uid);
+      }
+    });
+    pointsUnsubsRef.current.forEach((unsub, uid) => {
+      if (!needed.has(uid)) {
+        try { unsub(); } catch {}
+        pointsUnsubsRef.current.delete(uid);
+      }
+    });
+
+    // --- add listeners for new users
+    needed.forEach((uid) => {
+      // user doc (badge)
+      if (!userUnsubsRef.current.has(uid)) {
+        const ref = doc(db, "users", uid);
+        const unsub = onSnapshot(
+          ref,
+          (snap) => {
+            const d = snap.data() as any | undefined;
+            const badgeId = d?.badge as string | undefined;
+            setBadgesByUid((prev) => (prev[uid] === badgeId ? prev : { ...prev, [uid]: badgeId }));
+          },
+          () => {
+            setBadgesByUid((prev) => (prev[uid] ? prev : { ...prev, [uid]: undefined }));
+          }
+        );
+        userUnsubsRef.current.set(uid, unsub);
+      }
+
+      // points (personal + group)
+      if (!pointsUnsubsRef.current.has(uid)) {
+        const sessionsCol = collection(db, "users", uid, "sessions");
+        const groupSessionsCol = collection(db, "users", uid, "group_sessions");
+
+        const unsubPersonal = onSnapshot(
+          query(sessionsCol, where("startedAt", ">", 0)),
+          (snap) => {
+            let pSum = 0;
+            snap.forEach((d) => {
+              const pts = Number((d.data() as any)?.pointsEarned ?? 0);
+              if (Number.isFinite(pts)) pSum += pts;
+            });
+            setPointsByUid((prev) => {
+              const old = prev[uid] ?? 0;
+              const groupPart = (prev as any)[`__g_${uid}`] ?? 0;
+              const next = pSum + groupPart;
+              if (old === next) return prev;
+              return { ...prev, [uid]: next, [`__p_${uid}`]: pSum, [`__g_${uid}`]: groupPart };
+            });
+          },
+          () => {
+            setPointsByUid((prev) => {
+              const groupPart = (prev as any)[`__g_${uid}`] ?? 0;
+              const next = groupPart;
+              return { ...prev, [uid]: next, [`__p_${uid}`]: 0, [`__g_${uid}`]: groupPart };
+            });
+          }
+        );
+
+        const unsubGroup = onSnapshot(
+          query(groupSessionsCol, where("finishedAt", ">", 0)),
+          (snap) => {
+            let gSum = 0;
+            snap.forEach((d) => {
+              const pts = Number((d.data() as any)?.pointsEarned ?? 0);
+              if (Number.isFinite(pts)) gSum += pts;
+            });
+            setPointsByUid((prev) => {
+              const old = prev[uid] ?? 0;
+              const personalPart = (prev as any)[`__p_${uid}`] ?? 0;
+              const next = personalPart + gSum;
+              if (old === next) return prev;
+              return { ...prev, [uid]: next, [`__p_${uid}`]: personalPart, [`__g_${uid}`]: gSum };
+            });
+          },
+          () => {
+            setPointsByUid((prev) => {
+              const personalPart = (prev as any)[`__p_${uid}`] ?? 0;
+              const next = personalPart;
+              return { ...prev, [uid]: next, [`__p_${uid}`]: personalPart, [`__g_${uid}`]: 0 };
+            });
+          }
+        );
+
+        // combine both unsubs
+        const combinedUnsub = () => {
+          try { unsubPersonal(); } catch {}
+          try { unsubGroup(); } catch {}
+        };
+        pointsUnsubsRef.current.set(uid, combinedUnsub);
+      }
+    });
+
+    // cleanup on unmount handled by outer effect
+  }, [rows]);
 
   // Prepare display rows
   const myUid = auth.currentUser?.uid;
   const items = useMemo(() => {
     const ordered = [...rows]
-      .map(r => ({
-        key: `${r.groupId}_${r.uid}`,
-        uid: r.uid,
-        display: (r.user?.nickName && String(r.user.nickName))
-          || (r.user?.username ? `@${r.user.username}` : r.uid.slice(0, 6)),
-        points: r.points ?? 0,
-      }))
-      .sort((a, b) => b.points - a.points);
+      .map((r) => {
+        const display =
+          (r.user?.nickName && String(r.user.nickName)) ||
+          (r.user?.username ? `@${r.user.username}` : r.uid.slice(0, 6));
+
+        // live badge
+        const liveBadgeId = badgesByUid[r.uid];
+        const badgeId = liveBadgeId ?? ((r.user as any)?.badge as string | undefined);
+        const avatarSource = (badgeId && badgeIconMap.get(badgeId)) || defaultAvatar;
+
+        // live points (personal + group)
+        const totalPts = pointsByUid[r.uid]; // undefined while loading
+
+        return {
+          key: `${r.groupId}_${r.uid}`,
+          uid: r.uid,
+          display,
+          points: totalPts,
+          avatarSource,
+        };
+      })
+      .sort((a, b) => (b.points ?? 0) - (a.points ?? 0));
+
     return ordered.map((it, idx) => ({ ...it, rank: idx + 1, isMe: it.uid === myUid }));
-  }, [rows, myUid]);
+  }, [rows, myUid, badgesByUid, pointsByUid, badgeIconMap, defaultAvatar]);
 
   // --- UI ---
   return (
@@ -77,7 +241,7 @@ export default function LeaderboardScreen() {
         <Text style={baseStyles.headerTag}>Make it to the top</Text>
         {("headerTitle" in baseStyles ? (
           <>
-            {/* @ts-ignore - index signature for style map */}
+            {/* @ts-ignore */}
             <Text style={(baseStyles as any).headerTitle}>Leaderboard</Text>
             {/* @ts-ignore */}
             <Text style={(baseStyles as any).headerSubtitle}>
@@ -133,10 +297,13 @@ export default function LeaderboardScreen() {
               renderItem={({ item }) => (
                 <View style={[styles.row, item.isMe && styles.meRow]}>
                   <View style={styles.rankCell}>{renderRankBadge(item.rank)}</View>
-                  <View style={styles.avatar} />
+                  {/* Avatar = user's selected badge (live) */}
+                  <Image source={item.avatarSource} style={styles.avatar} />
                   <Text style={styles.name} numberOfLines={1}>{item.display}</Text>
                   <Text style={styles.points}>
-                    <Text style={styles.pointsNumber}>{item.points}</Text>{" "}
+                    <Text style={styles.pointsNumber}>
+                      {typeof item.points === "number" ? item.points : "…"}
+                    </Text>{" "}
                     <Text style={styles.pointsUnit}>pts</Text>
                   </Text>
                 </View>
@@ -195,7 +362,9 @@ const styles = StyleSheet.create({
   rankBadge: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   rankText: { fontSize: 16, fontWeight: "800" },
 
-  avatar: { width: 32, height: 32, borderRadius: 16, marginRight: 10, backgroundColor: "#E3E3E3" },
+  // Avatar = badge image
+  avatar: { width: 32, height: 32, borderRadius: 16, marginRight: 10 },
+
   name: { flex: 1, fontSize: 16, fontWeight: "700", color: "#2F2F2F" },
 
   points: { marginLeft: 10, minWidth: 76, alignItems: "flex-end" as const },
