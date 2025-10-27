@@ -52,7 +52,7 @@ export default function GroupUser() {
         if (!uid) { setSessions([]); setGroupSessions([]); setLoading(false); return; }
         setLoading(true);
         const unsub = subscribeMySoloSessions(
-            uid,
+            userData.id,
             (rows) => { setSessions(rows); setLoading(false); },
             (e) => {
                 alertError(e, "Failed to Load Study Sessions");
@@ -61,7 +61,7 @@ export default function GroupUser() {
         );
         setLoading(true);
         const unsub2 = subscribeMyGroupSessions(
-            uid,
+            userData.id,
             (rows) => { setGroupSessions(rows); setLoading(false); },
             (e) => {
                 alertError(e, "Failed to Load Study Sessions");
@@ -110,7 +110,7 @@ export default function GroupUser() {
                 {/* Stats */}
                 <View style={styles.statCard}>
                     <Text style={styles.statTitle}>Duration:</Text>
-                    <Text style={styles.statBody}>{minutesToTimeString(item.focusTotalMs / 1000)}</Text>
+                    <Text style={styles.statBody}>{minutesToTimeString(item.focusTotalMs / 1000 / 60)}</Text>
                     <Text style={styles.statTitle}>Challenges:</Text>
                     <Text style={styles.statBody}>{item.challengesDone}</Text>
                     <Text style={styles.statTitle}>Points:</Text>
