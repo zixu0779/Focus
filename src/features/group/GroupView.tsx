@@ -8,6 +8,7 @@ import { auth } from "@/shared/firebase";
 import { subscribeGroupMembers } from "@/services";
 import { Ionicons } from "@expo/vector-icons";
 import { GroupStackParamList } from "@/navigation/GroupsNavigator";
+import HeaderBackButton from "@/shared/components/HeaderBackButton";
 
 type GroupViewRouteProp = RouteProp<GroupStackParamList, "GroupView">;
 
@@ -56,7 +57,7 @@ export default function GroupView() {
                     
             {/* Header Section */}
             <View style={styles.header}>
-                {/* <Text style={styles.title}>TODO</Text> */}
+                <Text style={styles.title}>Study with</Text>
                 <Text style={styles.bigTitle}>{groupData.name}</Text>
                 <Text style={styles.subtitle}>Studying better together.</Text>
             </View>

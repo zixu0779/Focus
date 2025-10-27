@@ -62,7 +62,8 @@ export interface SessionSummary {
     challengesDone: number;
     pointsEarned: number;
     challengeSubpool: string[];
-
+    photoUri?: string | null;
+    desc?: string | null;
 }
 
 export interface ChallengePool {

@@ -9,36 +9,34 @@ export const styles = StyleSheet.create({
 
     header: {
         backgroundColor: colors.primary,
-        paddingTop: 50,
-        paddingBottom: 20,
-        paddingHorizontal: 35,
-        shadowColor: "#000",
+        paddingTop: 80,
+        paddingBottom: 40,
+        paddingHorizontal: 30,
+        marginHorizontal: -10,
+        shadowColor: "black",
         shadowOpacity: 0.5,
-        shadowOffset: { width: 0, height: 2 },
+        shadowOffset: { width: 0, height: 4 },
         shadowRadius: 4,
         elevation: 2,
     },
     
     title: { 
         color: "white", 
-        fontSize: 16,
-        fontWeight: 400,
-        paddingBottom: 2,
+        fontSize: 22,
     },
     
     bigTitle: {
-        color: "white", 
-        fontSize: 34, 
-        fontWeight: 900,
-        paddingBottom: 6,
+        color: "white",
+        fontSize: 48,
+        fontWeight: fontWeights.heavy,
+        marginTop: 4
     },
         
     subtitle: {
-        color: "white", 
-        fontSize: 12,
+        color: "white",
+        fontSize: 14,
         fontStyle: "italic",
-        fontWeight: 300,
-        paddingBottom: 3
+        marginTop: 8
     },
     
     stats: {
