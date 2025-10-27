@@ -10,6 +10,8 @@ export interface UserDoc {
     username: string;
     createdAt: Timestamp;
     updatedAt: Timestamp;
+    title?: string;
+    badge?: string;
 
     nickName?: string | null;
     photoURL?: string | null;

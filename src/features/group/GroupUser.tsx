@@ -8,6 +8,7 @@ import { auth } from "@/shared/firebase";
 import { subscribeMyGroupSessions, subscribeMySoloSessions } from "@/services";
 import { Ionicons } from "@expo/vector-icons";
 import { GroupStackParamList } from "@/navigation/GroupsNavigator";
+import { BADGES, TITLES } from "../profile/thresholds";
 
 type GroupUserRouteProp = RouteProp<GroupStackParamList, "GroupUser">;
 
@@ -24,6 +25,9 @@ export default function GroupUser() {
     
     const [modalVisible, setModalVisible] = useState(false);
     const [currentImage, setCurrentImage] = useState<number | null>(null);
+    
+    const defaultAvatar = require("../../../assets/badge/lion1.png");
+    const selectedBadgeIcon = BADGES.find((b) => b.id === userData.badge)?.icon || defaultAvatar;
     
     const minutesToTimeString = (minutes: number) => {
         const hrs = Math.floor(minutes / 60);
@@ -166,9 +170,9 @@ export default function GroupUser() {
                 <View>
                     {/* <Text style={styles.title}>This is</Text> */}
                     <Text style={styles.bigTitle}>{userData.username}</Text>
-                    <Text style={styles.subtitle}>Insert user title here</Text>
+                    <Text style={styles.subtitle}>{TITLES.find((t) => t.id === userData.title)?.name || "No Title"}</Text>
                 </View>
-                <Ionicons name="person-circle" size={80} color="white" style={{ marginTop: -18, paddingLeft: 20}} />
+                <Image source={selectedBadgeIcon} style={{ marginTop: -12, marginLeft: 30, width: 80, height: 80, resizeMode: "contain" }} />
             </View>
             
             {/* List of session overviews */}

@@ -100,7 +100,7 @@ export const styles = StyleSheet.create({
         backgroundColor: "lightgray",
         width: "100%",
         alignSelf: "center",
-        marginVertical: 10
+        marginTop: 10
     },
     
     noGroup: {
@@ -121,11 +121,12 @@ export const styles = StyleSheet.create({
     memberItem: {
         flexDirection: "row",
         alignItems: "center",
+        paddingTop: 15,
     },
     
     memberName: {
         fontWeight: 500,
         fontSize: 20,
-        paddingLeft: 5,
+        paddingLeft: 10,
     },
 });

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { View, Text, StyleSheet, TouchableOpacity, FlatList, ActivityIndicator, } from "react-native";
+import { View, Text, StyleSheet, TouchableOpacity, FlatList, ActivityIndicator, Image, } from "react-native";
 import { styles } from "@/shared/styles/GroupViewStyle";
 import { GroupDoc, UserDoc, WithId } from "@/shared/types/models";
 import { RouteProp, useNavigation, useRoute } from "@react-navigation/native";
@@ -9,6 +9,7 @@ import { subscribeGroupMembers } from "@/services";
 import { Ionicons } from "@expo/vector-icons";
 import { GroupStackParamList } from "@/navigation/GroupsNavigator";
 import HeaderBackButton from "@/shared/components/HeaderBackButton";
+import { BADGES } from "../profile/thresholds";
 
 type GroupViewRouteProp = RouteProp<GroupStackParamList, "GroupView">;
 
@@ -21,6 +22,8 @@ export default function GroupView() {
     
     const [loading, setLoading] = useState(true);
     const [items, setItems] = useState<Array<WithId<UserDoc>>>([]);
+    
+    const defaultAvatar = require("../../../assets/badge/lion1.png");
     
     const minutesToTimeString = (minutes: number) => {
         const hrs = Math.floor(minutes / 60);
@@ -44,10 +47,9 @@ export default function GroupView() {
     }, [uid, groupData]);
     
     // Render group for FlatList
-    // TODO: replace ionicon with actual user's icon
     const renderGroup = ({item}: {item: WithId<UserDoc>}) => (
         <TouchableOpacity style={styles.memberItem} onPress={() => nav.navigate("GroupUser", { userData: item })}>
-            <Ionicons name="person-circle" size={40} color="black" />
+            <Image source={BADGES.find((b) => b.id === item.badge)?.icon || defaultAvatar} style={{ resizeMode: "contain", width: 30, height: 30 }} />
             <Text style={styles.memberName}>{item.username}</Text>
         </TouchableOpacity>
     );
