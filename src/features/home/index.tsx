@@ -26,18 +26,26 @@ import { useNavigation } from "@react-navigation/native";
 export default function HomePage() {
   const [username, setUsername] = useState<string>("");
 
-  // group aggregates
+  // group aggregates (time/challenges across all groups)
   const [loadingStats, setLoadingStats] = useState(true);
   const [totalMinutes, setTotalMinutes] = useState(0);
   const [totalChallenges, setTotalChallenges] = useState(0);
 
-  // monthly sessions tracker
-  const [monthlySessions, setMonthlySessions] = useState<number>(0);
-  const [loadingMonthly, setLoadingMonthly] = useState<boolean>(true);
+  // sessions tracker (month): solo + group
+  const [monthlySolo, setMonthlySolo] = useState<number>(0);
+  const [monthlyGroup, setMonthlyGroup] = useState<number>(0);
+  const [loadingMonthlySolo, setLoadingMonthlySolo] = useState<boolean>(true);
+  const [loadingMonthlyGroup, setLoadingMonthlyGroup] = useState<boolean>(true);
+  const monthlyTotal = monthlySolo + monthlyGroup;
+  const loadingMonthly = loadingMonthlySolo || loadingMonthlyGroup;
 
-  // total points (lifetime)
-  const [totalPoints, setTotalPoints] = useState<number>(0);
-  const [loadingPoints, setLoadingPoints] = useState<boolean>(true);
+  // points (personal + group)
+  const [personalPoints, setPersonalPoints] = useState<number>(0);
+  const [groupPoints, setGroupPoints] = useState<number>(0);
+  const [loadingPointsPersonal, setLoadingPointsPersonal] = useState<boolean>(true);
+  const [loadingPointsGroup, setLoadingPointsGroup] = useState<boolean>(true);
+  const totalPoints = personalPoints + groupPoints;
+  const loadingPoints = loadingPointsPersonal || loadingPointsGroup;
 
   const nav = useNavigation<any>();
 
@@ -54,7 +62,6 @@ export default function HomePage() {
       try {
         const userRef = doc(db, "users", user.uid);
         const userSnap = await getDoc(userRef);
-
         if (userSnap.exists()) {
           const data = userSnap.data();
           if (data.username) setUsername(data.username);
@@ -91,48 +98,81 @@ export default function HomePage() {
     return unsub;
   }, []);
 
-  // ------- Subscribe to this month's finished sessions count -------
-  useEffect(() => {
-    const u = auth.currentUser;
-    if (!u) return;
-
+  // common month bounds
+  const getMonthBounds = () => {
     const now = new Date();
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
     const startOfNextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1).getTime();
+    return { startOfMonth, startOfNextMonth };
+  };
 
-    setLoadingMonthly(true);
+  // ------- Subscribe to this month's finished SOLO sessions count -------
+  useEffect(() => {
+    const u = auth.currentUser;
+    if (!u) return;
+    const { startOfMonth, startOfNextMonth } = getMonthBounds();
+
+    setLoadingMonthlySolo(true);
     const sessionsCol = collection(db, "users", u.uid, "sessions");
-
-    const qMonthly = query(
+    const qMonthlySolo = query(
       sessionsCol,
       where("finishedAt", ">=", startOfMonth),
       where("finishedAt", "<", startOfNextMonth)
     );
 
     const unsub = onSnapshot(
-      qMonthly,
+      qMonthlySolo,
       (snap) => {
-        setMonthlySessions(snap.size);
-        setLoadingMonthly(false);
+        setMonthlySolo(snap.size);
+        setLoadingMonthlySolo(false);
       },
       (err) => {
-        console.warn("Failed to load monthly sessions:", err);
-        setMonthlySessions(0);
-        setLoadingMonthly(false);
+        console.warn("Failed to load monthly solo sessions:", err);
+        setMonthlySolo(0);
+        setLoadingMonthlySolo(false);
       }
     );
 
     return unsub;
   }, [auth.currentUser?.uid]);
 
-  // ------- Subscribe to total points (lifetime) -------
+  // ------- Subscribe to this month's finished GROUP sessions count -------
+  useEffect(() => {
+    const u = auth.currentUser;
+    if (!u) return;
+    const { startOfMonth, startOfNextMonth } = getMonthBounds();
+
+    setLoadingMonthlyGroup(true);
+    const groupSessionsCol = collection(db, "users", u.uid, "group_sessions");
+    const qMonthlyGroup = query(
+      groupSessionsCol,
+      where("finishedAt", ">=", startOfMonth),
+      where("finishedAt", "<", startOfNextMonth)
+    );
+
+    const unsub = onSnapshot(
+      qMonthlyGroup,
+      (snap) => {
+        setMonthlyGroup(snap.size);
+        setLoadingMonthlyGroup(false);
+      },
+      (err) => {
+        console.warn("Failed to load monthly group sessions:", err);
+        setMonthlyGroup(0);
+        setLoadingMonthlyGroup(false);
+      }
+    );
+
+    return unsub;
+  }, [auth.currentUser?.uid]);
+
+  // ------- Subscribe to total points (personal summaries) -------
   useEffect(() => {
     const u = auth.currentUser;
     if (!u) return;
 
-    setLoadingPoints(true);
+    setLoadingPointsPersonal(true);
     const sessionsCol = collection(db, "users", u.uid, "sessions");
-
     const qSummaries = query(sessionsCol, where("startedAt", ">", 0));
 
     const unsub = onSnapshot(
@@ -144,13 +184,44 @@ export default function HomePage() {
           const pts = Number(data?.pointsEarned ?? 0);
           if (Number.isFinite(pts)) sum += pts;
         });
-        setTotalPoints(sum);
-        setLoadingPoints(false);
+        setPersonalPoints(sum);
+        setLoadingPointsPersonal(false);
       },
       (err) => {
-        console.warn("Failed to load total points:", err);
-        setTotalPoints(0);
-        setLoadingPoints(false);
+        console.warn("Failed to load personal points:", err);
+        setPersonalPoints(0);
+        setLoadingPointsPersonal(false);
+      }
+    );
+
+    return unsub;
+  }, [auth.currentUser?.uid]);
+
+  // ------- Subscribe to total points (group summaries) -------
+  useEffect(() => {
+    const u = auth.currentUser;
+    if (!u) return;
+
+    setLoadingPointsGroup(true);
+    const groupSessionsCol = collection(db, "users", u.uid, "group_sessions");
+    const qGroup = query(groupSessionsCol, where("finishedAt", ">", 0));
+
+    const unsub = onSnapshot(
+      qGroup,
+      (snap) => {
+        let sum = 0;
+        snap.forEach((d) => {
+          const data = d.data() as any;
+          const pts = Number(data?.pointsEarned ?? 0);
+        if (Number.isFinite(pts)) sum += pts;
+        });
+        setGroupPoints(sum);
+        setLoadingPointsGroup(false);
+      },
+      (err) => {
+        console.warn("Failed to load group points:", err);
+        setGroupPoints(0);
+        setLoadingPointsGroup(false);
       }
     );
 
@@ -206,7 +277,7 @@ export default function HomePage() {
 
       {/* ---------- Main Content ---------- */}
       <View style={styles.container}>
-        {/* ---------- Card 1: Your Points + Sessions Tracker  ---------- */}
+        {/* ---------- Card 1: Your Points + Sessions Tracker (CLICKABLE) ---------- */}
         <TouchableOpacity activeOpacity={0.9} onPress={handlePressPointsCard}>
           <Animated.View style={[styles.card, { transform: [{ scale: pointsCardScale }] }]}>
             {/* Your Points */}
@@ -217,7 +288,7 @@ export default function HomePage() {
               ) : (
                 <Text style={styles.pointsValue}>{totalPoints}</Text>
               )}
-              <Text style={styles.pointsSub}>lifetime</Text>
+              <Text style={styles.pointsSub}>lifetime (personal + group)</Text>
             </View>
 
             {/* Divider */}
@@ -232,16 +303,20 @@ export default function HomePage() {
                   <Text style={styles.trackerText}>…</Text>
                 ) : (
                   <>
-                    <Text style={styles.trackerText}>{monthlySessions}</Text>
+                    <Text style={styles.trackerText}>{monthlyTotal}</Text>
                     <Text style={styles.trackerSubText}> this month</Text>
                   </>
                 )}
               </View>
+              {/* Breakdown line */}
+              <Text style={styles.trackerBreakdown}>
+                {loadingMonthly ? "…" : `solo ${monthlySolo} • group ${monthlyGroup}`}
+              </Text>
             </View>
           </Animated.View>
         </TouchableOpacity>
 
-        {/* ---------- Card 2: Group Statistics ---------- */}
+        {/* ---------- Card 2: Group Statistics (animated + redirect) ---------- */}
         <TouchableOpacity activeOpacity={0.9} onPress={handlePressGroupCard}>
           <Animated.View
             style={[styles.card, { transform: [{ scale: groupCardScale }] }]}
@@ -323,6 +398,11 @@ const styles = StyleSheet.create({
     color: "#777",
     marginLeft: 6,
     alignSelf: "flex-end",
+  },
+  trackerBreakdown: {
+    marginTop: 6,
+    fontSize: 13,
+    color: "#666",
   },
   statsRow: {
     flexDirection: "row",
