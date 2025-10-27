@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { auth, db } from "@/shared/firebase";
-import {doc, onSnapshot, getDoc, setDoc} from "firebase/firestore";
+import {doc, onSnapshot, getDoc, setDoc, updateDoc, increment} from "firebase/firestore";
 import * as ImagePicker from "expo-image-picker";
 import { sessionStyles as styles } from "@/shared/styles/SessionStyle";
 import { GroupSessionSummary, SessionSummary } from "@/shared/types/models";
@@ -215,6 +215,24 @@ export default function SessionReviewScreen() {
         attach();
         return () => { if (unsub) unsub(); };
     }, [JSON.stringify(route.params)]);
+    
+    useEffect(() => {
+        const updateStats = async() => {
+            if (params.kind === "group") {
+                // Update group stats
+                try {
+                    const groupStats = doc(db, "groups", params.groupId);
+                    await updateDoc(groupStats, {
+                        timeStudied: increment(Math.round(elapsedMs / 1000 / 60)),
+                        totalChallenges: increment(challenges),
+                    });
+                } catch (e) {
+                    console.error("Error updating group stats:", e);
+                }
+            }
+        }
+        updateStats();
+    }, [elapsedMs, challenges])
 
     const humanElapsed = useMemo(() => formatHumanTime(elapsedMs), [elapsedMs]);
 

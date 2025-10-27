@@ -9,12 +9,12 @@ export const styles = StyleSheet.create({
 
     header: {
         backgroundColor: colors.primary,
-        paddingTop: 50,
+        paddingTop: 100,
         paddingBottom: 17,
         paddingHorizontal: 35,
-        shadowColor: "#000",
+        shadowColor: "black",
         shadowOpacity: 0.5,
-        shadowOffset: { width: 0, height: 2 },
+        shadowOffset: { width: 0, height: 4 },
         shadowRadius: 4,
         elevation: 2,
         flexDirection: "row",
@@ -60,7 +60,7 @@ export const styles = StyleSheet.create({
         width: 2,
         backgroundColor: "lightgray",
         height: "100%",
-        alignSelf: "left",
+        alignSelf: "center",
     },
     
     statTitle: {
@@ -76,8 +76,32 @@ export const styles = StyleSheet.create({
     sessionTitle: {
         paddingTop: 15,
         paddingLeft: 30,
+        paddingRight: 30,
         fontSize: 20,
         fontWeight: 700,
+    },
+    
+    soloSession: {
+        paddingLeft: 30,
+        paddingRight: 30,
+        fontSize: 18,
+        fontWeight: 600,
+    },
+    
+    groupSessionMain: {
+        paddingLeft: 30,
+        paddingRight: 30,
+        fontSize: 18,
+        fontWeight: 600,
+        color: "#8d2b2bff"
+    },
+    
+    groupSessionOther: {
+        paddingLeft: 30,
+        paddingRight: 30,
+        fontSize: 18,
+        fontWeight: 600,
+        color: "#383838ff"
     },
     
     statCard: {
@@ -85,13 +109,38 @@ export const styles = StyleSheet.create({
     },
     
     galleryGrid: {
-        flexDirection: "row",
-        flexWrap: "wrap",
+        flexDirection: "column",
         alignItems: "center",
         alignContent: "center",
-        maxWidth: 150,
-        rowGap: 0,
-        columnGap: 10,
+        justifyContent: "center",
+        paddingRight: 15,
+    },
+    
+    noImage: {
+        fontStyle: "italic",
+        fontSize: 14,
+        fontWeight: 300,
+    },
+    
+    fullImage: {
+        flex: 1,
+        justifyContent: "center",
+        alignItems: "center",
+    },
+    
+    description: {
+        alignSelf: "center",
+        marginTop: 5,
+        fontSize: 15,
+        maxWidth: 130,
+    },
+    
+    showDesc: {
+        marginTop: 10,
+        padding: 3,
+        borderRadius: 10,
+        borderWidth: 1,
+        fontStyle: "italic",
     },
     
     sessionCard: {

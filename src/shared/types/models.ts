@@ -10,6 +10,8 @@ export interface UserDoc {
     username: string;
     createdAt: Timestamp;
     updatedAt: Timestamp;
+    title?: string;
+    badge?: string;
 
     nickName?: string | null;
     photoURL?: string | null;
@@ -62,7 +64,8 @@ export interface SessionSummary {
     challengesDone: number;
     pointsEarned: number;
     challengeSubpool: string[];
-
+    photoUri?: string | null;
+    desc?: string | null;
 }
 
 export interface ChallengePool {
