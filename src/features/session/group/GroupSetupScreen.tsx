@@ -1,5 +1,5 @@
 import React, {useEffect, useLayoutEffect, useMemo, useRef, useState} from "react";
-import {View, Text, TextInput, TouchableOpacity, FlatList, ActivityIndicator} from "react-native";
+import {View, Text, TextInput, TouchableOpacity, FlatList} from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import {
@@ -22,19 +22,28 @@ import AppInlineButton from "@/shared/components/AppInlineButton";
 import AppButton from "@/shared/components/AppButton";
 import {genId} from "@/features/session";
 import HeaderBackButton from "@/shared/components/HeaderBackButton";
+import {useNotice} from "@/shared/components/FloatingNotice";
 
 export default function GroupSetupScreen() {
     const nav = useNavigation<any>();
     const route = useRoute<any>();
     const { focusH, focusM, focusS, challengePoolId } = route.params;
+    const { show } = useNotice();
+    const [effectiveFocusSec, setEffectiveFocusSec] = useState(
+        (focusH || 0) * 3600 + (focusM || 0) * 60 + (focusS || 0)
+    );
+    const [effectiveChallengeCount, setEffectiveChallengeCount] = useState<number>(challengePoolId.size);
     const humanTime = useMemo(() => {
-        let time =  `${focusH > 0 ? `${focusH}h ` : ""}${focusM > 0 ? `${focusM}m ` : ""}${focusS > 0 ? `${focusS}s` : ""}`.trim();
+        const h = Math.floor(effectiveFocusSec / 3600);
+        const m = Math.floor((effectiveFocusSec % 3600) / 60);
+        const s = effectiveFocusSec % 60;
+        let time =  `${h > 0 ? `${h}h ` : ""}${m > 0 ? `${m}m ` : ""}${s > 0 ? `${s}s` : ""}`.trim();
         if (!time) time = "0s";
         return time;
-    }, [focusH, focusM, focusS]);
+    }, [effectiveFocusSec]);
 
     const [groupId, setGroupId] = useState<string | null>(null);
-    
+
     // Invite state
     const [inviteCode, setInviteCode] = useState<string>("");
     const [expiresAt, setExpiresAt] = useState<number | null>(null);
@@ -185,9 +194,36 @@ export default function GroupSetupScreen() {
             return () => unsub();
 
         } catch (e) {
-            console.error("[GroupSetupScreen] subscribe current session error:", e);
+            console.error("Error subscribing current session:", e);
         }
     }, [joinedGid, nav]);
+
+    // subscribe preset changes (focus time and challenge pool)
+    useEffect(() => {
+        const gid = joinedGid ?? groupId;
+        if (!gid) {
+            setEffectiveFocusSec((focusH || 0) * 3600 + (focusM || 0) * 60 + (focusS || 0));
+            setEffectiveChallengeCount(challengePoolId.size);
+            return;
+        }
+        const ref = doc(db, "groups", gid, "sessions", "preset");
+        const unsub = onSnapshot(ref, (snap) => {
+            if (!snap.exists()) {
+                setEffectiveFocusSec((focusH || 0) * 3600 + (focusM || 0) * 60 + (focusS || 0));
+                setEffectiveChallengeCount(challengePoolId.size);
+                return;
+            }
+            const d = snap.data() as any;
+            const sec = typeof d.focusSec === "number" ? d.focusSec : 0;
+            const pool = Array.isArray(d.challengePool) ? d.challengePool : [];
+            setEffectiveFocusSec(sec);
+            setEffectiveChallengeCount(pool.length);
+        }, (e) => {
+            console.error("Error subscribing preset:", e);
+        });
+        return () => unsub();
+    }, [joinedGid, groupId, focusH, focusM, focusS, challengePoolId]);
+
 
 
     const onRefresh = async () => {
@@ -224,24 +260,35 @@ export default function GroupSetupScreen() {
     };
 
     const onSelect = async (gid: string) => {
+        if (focusH * 3600 + focusM * 60 + focusS <= 0) {
+            show("Cannot start a group session with 0 focus time");
+            return;
+        }
         // check if current user is owner of the group
         const g = groups.find(g => g.id === gid);
         const amOwner = !!meUid && g?.ownerId === meUid;
         if (!amOwner) {
             // not owner, set groupId to null and alert
             setGroupId(null);
-            // TODO: alert
+            show("Only group owner can start a group session");
             return;
         }
         setGroupId(gid);
         try {
             await joinLobby({ groupId: gid, uid: meUid });
         } catch (e) {
-            console.log("[onSelect] joinLobby by owner ignored:", e);
+            console.error("Error joining lobby as host:", e);
         }
         const stateDocRef = doc(db, "users", meUid!, "state", "lobbyGroup");
         await setDoc(stateDocRef, {
             groupId: gid, updatedAt: Date.now(), isHost: true,
+        }, { merge: true });
+
+        await setDoc(doc(db, "groups", gid, "sessions", "preset"), {
+            ownerId: meUid,
+            focusSec: (focusH || 0) * 3600 + (focusM || 0) * 60 + (focusS || 0),
+            challengePool: Array.from(challengePoolId),
+            updatedAt: Date.now(),
         }, { merge: true });
     }
 
@@ -369,7 +416,7 @@ export default function GroupSetupScreen() {
                     </View>
                     <View style={styles.cardInfoRow}>
                         <Text style={styles.cardInfoTitle}>Selected Challenges: </Text>
-                        <Text style={styles.cardInfoText}>{challengePoolId.size}</Text>
+                        <Text style={styles.cardInfoText}>{effectiveChallengeCount}</Text>
                     </View>
                 </View>
                 <View style={[styles.divider, {marginVertical: 0}]}/>
@@ -398,7 +445,7 @@ export default function GroupSetupScreen() {
 
                 {/* OR: only appear when both 2 and 3 showup */}
                 {!disableGroupSelect && !disableJoin && (
-                    <View style={{ alignItems: "center" }}>
+                    <View style={{ alignItems: "center", marginVertical: -10 }}>
                         <Text style={{ color: "#6B7280", fontSize: 16 }}>— OR —</Text>
                     </View>
                 )}
@@ -407,7 +454,7 @@ export default function GroupSetupScreen() {
                 {!disableJoin && (
                     <View style={[styles.card, { paddingBottom: 10, paddingTop: 10 }]}>
                         {!joinedGid ? (
-                            <View style={{ flexDirection: "row", alignItems: "center", marginVertical: 8 }}>
+                            <View style={{ flexDirection: "row", alignItems: "center", marginVertical: 4 }}>
                                 <TextInput
                                     placeholder="Enter invite code"
                                     value={joinInput}

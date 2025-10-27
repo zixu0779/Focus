@@ -1,8 +1,10 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Easing, Modal, StyleSheet, Text, View } from "react-native";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { Animated, Easing, Modal, StyleSheet, Text, View, TouchableWithoutFeedback } from "react-native";
 import {fontWeights} from "@/shared/styles/themes";
 
-type NoticeCtx = { show: (text: string, duration?: number) => void };
+type NoticeCtx = {
+    show: (text: string, duration?: number) => void;
+    showSticky: (text: string) => void };
 const Ctx = createContext<NoticeCtx | null>(null);
 
 export function useNotice() {
@@ -83,6 +85,7 @@ export default function NoticeProvider({ children }: { children: React.ReactNode
             timerRef.current = setTimeout(() => setVisible(false), duration);
         }
     }, []);
+    const showSticky = useCallback((t: string) => show(t, 0), [show]);
 
     // clean up
     useEffect(() => {
@@ -94,14 +97,16 @@ export default function NoticeProvider({ children }: { children: React.ReactNode
         };
     }, []);
 
-    const value: NoticeCtx = { show };
+    const value: NoticeCtx = { show, showSticky };
 
     return (
         <Ctx.Provider value={value}>
             {children}
             {mounted && (
                 <Modal visible transparent statusBarTranslucent onRequestClose={() => setVisible(false)}>
-                    <Animated.View style={[styles.backdrop, { opacity: overlay }]} />
+                    <TouchableWithoutFeedback onPress={() => setVisible(false)}>
+                        <Animated.View style={[styles.backdrop, { opacity: overlay }]} />
+                    </TouchableWithoutFeedback>
 
                     <View style={styles.centerWrap} pointerEvents="box-none">
                         <Animated.View style={[styles.card, { transform: [{ scale }], opacity: contentOpacity }]}>

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AppState, AppStateStatus, ScrollView, Text, View } from "react-native";
+import {AppState, AppStateStatus, ScrollView, Text, TouchableOpacity, View} from "react-native";
 import { useIsFocused, useNavigation, useRoute } from "@react-navigation/native";
 import * as Haptics from "expo-haptics";
 import { auth, db } from "@/shared/firebase";
@@ -33,6 +33,7 @@ import AppButton from "@/shared/components/AppButton";
 import { ExpandableCard } from "@/shared/components/ExpandableCard";
 import {DEFAULT_CHALLENGES} from "@/shared/constants";
 import {formatHMS, formatHumanTime, splitSeconds} from "@/features/session";
+import {useNotice} from "@/shared/components/FloatingNotice";
 
 // ---------------- types ----------------
 export type Stage =
@@ -81,6 +82,7 @@ export default function GroupSession() {
     const nav = useNavigation<any>();
     const route = useRoute<any>();
     const { groupId, sid, totalMs } = (route.params || {}) as RouteParams;
+    const { show, showSticky } = useNotice();
     const isFocused = useIsFocused();
     // app state
     const appStateRef = useRef<AppStateStatus>(AppState.currentState);
@@ -336,7 +338,6 @@ export default function GroupSession() {
                 challengeSubpool: (sum as any).challengeSubpool ?? [],
             };
             const ref = userGroupSessionRef(auth.currentUser!.uid, sid);
-            console.log(ref)
             await setDoc(ref, base, { merge: true });
 
         } catch (e) {
@@ -446,6 +447,10 @@ export default function GroupSession() {
     }
 
     async function beginPhase(mode: "focus" | "challenge", totalMs: number, challengeId?: string | null) {
+        if (totalMs <= 0) {
+            show(`Cannot start with 0 ${mode} time`);
+            return;
+        }
         if (!isHost) return;
         try {
             await ensureGroupSummary();
@@ -795,7 +800,6 @@ export default function GroupSession() {
                                 onPress={async () => {
                                     const totalMs = (challengeH * 3600 + challengeM * 60 + challengeS) * 1000;
                                     const cid = challengeCandidate ? challengeCandidate.challengeId : null;
-                                    setChallengeCandidate(null);
                                     await beginPhase("challenge", totalMs, cid);
                                 }}
                             />
@@ -981,12 +985,14 @@ export default function GroupSession() {
                     {stage === "challenge_running" && challengeText && (
                         // TODO: press to pop an alert
                         <View style={[styles.runningChallengeWrap, { top: runningChallengeCardTopY }]}>
-                            <View style={styles.card}>
-                                <Text style={styles.cardHeader}>Challenge</Text>
-                                <Text style={styles.runningChallengeText} numberOfLines={1}>
-                                    {challengeText}
-                                </Text>
-                            </View>
+                            <TouchableOpacity activeOpacity={0.8} onPress={() => showSticky(challengeText!)}>
+                                <View style={styles.card}>
+                                    <Text style={styles.cardHeader}>Challenge</Text>
+                                    <Text style={styles.runningChallengeText} numberOfLines={1}>
+                                        {challengeText}
+                                    </Text>
+                                </View>
+                            </TouchableOpacity>
                         </View>
                     )}
                 </View>

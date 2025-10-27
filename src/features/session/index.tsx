@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {AppState, AppStateStatus, Button, ScrollView, Text, StyleSheet , View} from "react-native";
+import {AppState, AppStateStatus, Button, ScrollView, Text, StyleSheet, View, TouchableOpacity} from "react-native";
 import { useIsFocused, useNavigation } from "@react-navigation/native";
 import * as Haptics from "expo-haptics";
 import { auth, db } from "@/shared/firebase";
@@ -88,7 +88,7 @@ const pickChallenge = () => CHALLENGES[Math.floor(Math.random() * CHALLENGES.len
 export default function PersonalSession() {
     const navigation = useNavigation<any>();
     const isFocused = useIsFocused();
-    const { show } = useNotice();
+    const { show, showSticky } = useNotice();
 
     // app state
     const appStateRef = useRef<AppStateStatus>(AppState.currentState);
@@ -197,7 +197,6 @@ export default function PersonalSession() {
                 if (!ptrSnap.exists()) return;
 
                 const { groupId, sid } = ptrSnap.data() as any;
-                console.log(groupId, sid);
                 if (!groupId || !sid) {
                     await deleteDoc(ptrSnap.ref); return;
                 }
@@ -209,13 +208,11 @@ export default function PersonalSession() {
                 const cur = curSnap.data() as any | undefined;
                 const sum = sumSnap.data() as any | undefined;
 
-                console.log(cur, sum);
                 const stillActive =
                     !!cur &&
                     cur.summaryId === sid &&
                     !(sum && sum.finishedAt);
 
-                console.log(stillActive)
                 if (stillActive) {
                     navigation.navigate("GroupSession", { groupId, sid, totalMs: 0 });
                 } else {
@@ -370,6 +367,10 @@ export default function PersonalSession() {
     }
 
     async function beginPhase(mode: "focus" | "challenge", totalMs: number, challengeId?: string | null) {
+        if (totalMs <= 0) {
+            show(`Cannot start with 0 ${mode} time`);
+            return;
+        }
         try {
             await ensureSummary();
             await clearScheduledNotification();
@@ -478,10 +479,6 @@ export default function PersonalSession() {
     }
 
     function gotoGroupSetup() {
-        if (focusH * 3600 + focusM * 60 + focusS <= 0) {
-            show("Cannot start with 0 focus time");
-            return;
-        }
         navigation.navigate("GroupSetup", {
             focusH, focusM, focusS,
             challengePoolId: selectedCIds ?? null,
@@ -701,7 +698,6 @@ export default function PersonalSession() {
                             onPress={async () => {
                                 const totalMs = (challengeH * 3600 + challengeM * 60 + challengeS) * 1000;
                                 const cid = challengeCandidate ? challengeCandidate.challengeId : null;
-                                setChallengeCandidate(null);
                                 await beginPhase("challenge", totalMs, cid);
                             }}
                         />
@@ -912,10 +908,14 @@ export default function PersonalSession() {
                     {stage === "challenge_running" && challengeText && (
                         // TODO: press to pop an alert
                         <View style={[styles.runningChallengeWrap, {top: runningChallengeCardTopY}]}>
-                            <View style={styles.card}>
-                                <Text style={styles.cardHeader}>Challenge</Text>
-                                <Text style={styles.runningChallengeText} numberOfLines={1}>{challengeText}</Text>
-                            </View>
+                            <TouchableOpacity activeOpacity={0.8} onPress={() => showSticky(challengeText!)}>
+                                <View style={styles.card}>
+                                    <Text style={styles.cardHeader}>Challenge</Text>
+                                    <Text style={styles.runningChallengeText} numberOfLines={1}>
+                                        {challengeText}
+                                    </Text>
+                                </View>
+                            </TouchableOpacity>
                         </View>
                     )}
                 </View>

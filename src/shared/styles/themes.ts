@@ -2,7 +2,7 @@ export const colors = {
     background: "#FFFAF0",
     focused: "#FF8A11",
     primary: "#694928",
-    btnFocused: "#5b4024",
+    btnFocused: "#4b3218",
     lightDivider: "#c0c0c0",
     lightPrimary: "#F1E0C3",
 };
