@@ -189,7 +189,7 @@ export default function HomePage() {
       animateThen(pointsCardScale, 0.96, 80),
       animateThen(pointsCardScale, 1, 120),
     ]).start(({ finished }) => {
-      if (finished) nav.navigate("Profile"); // <-- your Profile screen name
+      if (finished) nav.navigate("Profile");
     });
   };
 
@@ -206,7 +206,7 @@ export default function HomePage() {
 
       {/* ---------- Main Content ---------- */}
       <View style={styles.container}>
-        {/* ---------- Card 1: Your Points + Sessions Tracker (CLICKABLE) ---------- */}
+        {/* ---------- Card 1: Your Points + Sessions Tracker  ---------- */}
         <TouchableOpacity activeOpacity={0.9} onPress={handlePressPointsCard}>
           <Animated.View style={[styles.card, { transform: [{ scale: pointsCardScale }] }]}>
             {/* Your Points */}
