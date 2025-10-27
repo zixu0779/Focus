@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { View, Text, StyleSheet, Image, ScrollView, TouchableOpacity } from "react-native";
 import { auth, db } from "@/shared/firebase";
 import { baseStyles } from "@/shared/styles/BaseStyle";
-import { doc, getDoc, getDocs, collection } from "firebase/firestore";
+import {doc, getDoc, getDocs, collection, setDoc} from "firebase/firestore";
 import { Picker } from "@react-native-picker/picker";
 import { useRouter, Link } from "expo-router";
 // import { useNavigation } from '@react-navigation/native';
@@ -13,6 +13,7 @@ import { getUnlockedBadges, getUnlockedTitles } from "./unlock";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { ProfileStackParamList } from "@/navigation/ProfileNavigator";
+import AppButton from "@/shared/components/AppButton";
 
 type Nav = NativeStackNavigationProp<ProfileStackParamList, "Profile">;
 
@@ -88,7 +89,7 @@ export default function Profile() {
   // 
   useEffect(() => {
     if (!selectedTitle && unlockedTitles.length > 0) {
-      setSelectedTitle(unlockedTitles[0].name);
+      setSelectedTitle(unlockedTitles[0].id);
     }
   }, [unlockedTitles, selectedTitle]);
 
@@ -96,116 +97,158 @@ export default function Profile() {
   const selectedBadgeIcon =
     BADGES.find((b) => b.id === selectedBadge)?.icon || defaultAvatar;
 
-  const router = useRouter();
-  // const navigation = useNavigation();
+  // Read selectedTitle / selectedBadge from Firestore
+  useEffect(() => {
+    const u = auth.currentUser;
+    if (!u) return;
+    (async () => {
+      try {
+        const snap = await getDoc(doc(db, "users", u.uid));
+        if (snap.exists()) {
+          const d = snap.data() as any;
+          setSelectedTitle(d.title || "");
+          setSelectedBadge(d.badge || "");
+        }
+      } catch (e) {
+        console.error("Error loading selected title/badge:", e);
+      }
+    })();
+  }, []);
+
+  const saveSelection = async (
+      updates: { title?: string; badge?: string }) => {
+    const u = auth.currentUser?.uid;
+    if (!u) return;
+    try {
+      await setDoc(doc(db, "users", u), updates, { merge: true });
+    } catch (e) {
+      console.error("Error saving selection:", e);
+    }
+  };
+
+  const handleSelectBadge = (id: string) => {
+    setSelectedBadge(id);
+    saveSelection({ badge: id });
+  };
+
+  const handleSelectTitle = (id: string) => {
+    setSelectedTitle(id);
+    saveSelection({ title: id });
+  };
+
 
   // 
   return (
-    <ScrollView style={baseStyles.screen}>
-      {/* Header */}
-      <View
-        style={[
-          baseStyles.header,
-          { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-        ]}
-      >
-        <View>
-          <Text style={baseStyles.headerTag}>Hello,</Text>
-          <Text style={baseStyles.headerTitle}>{username || "User"} ^0^</Text>
-          <Text style={styles.subTitle}>
-            {TITLES.find((t) => t.id === selectedTitle)?.name || "No Title"}
-          </Text>
-        </View>
+      <>
+        <ScrollView style={baseStyles.screen}>
+          {/* Header */}
+          <View
+            style={[
+              baseStyles.header,
+              { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+            ]}
+          >
+            <View>
+              <Text style={baseStyles.headerTag}>Hello,</Text>
+              <Text style={baseStyles.headerTitle}>{username || "User"}</Text>
+              <Text style={styles.subTitle}>
+                {TITLES.find((t) => t.id === selectedTitle)?.name || "No Title"}
+              </Text>
+            </View>
 
-        <Image source={selectedBadgeIcon} style={styles.avatarBig} />
+            <Image source={selectedBadgeIcon} style={styles.avatarBig} />
 
-      </View>
+          </View>
 
-      {/* Personal Info */}
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Personal Information</Text>
-        <Text style={styles.info}>Email : {email}</Text>
-        <Text style={styles.info}>🎯 Total Points: {totalPoints}</Text>
-      </View>
+          {/* Personal Info */}
+          <View style={[baseStyles.card, {marginHorizontal: 20, marginTop: 20}]}>
+            <Text style={styles.cardTitle}>Personal Information</Text>
+            <Text style={styles.info}>Email : {email}</Text>
+            <Text style={styles.info}>🎯 Total Points: {totalPoints}</Text>
+          </View>
 
-      {/* Rewards */}
-      <View style={styles.card}>
+          {/* Rewards */}
+          <View style={[baseStyles.card, {marginHorizontal: 20, marginTop: 20}]}>
 
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-          <Text style={styles.cardTitle}>Rewards</Text>
-          <TouchableOpacity onPress={() => navigation.navigate("Rewards", { total: totalPoints })}>
-            <Text style={styles.linkText}>See All ›</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Badges */}
-        <Text style={styles.sectionTitle}>Badges</Text>
-        <View style={styles.badgeRow}>
-          {BADGES.map((b) => {
-            const unlocked = unlockedBadges.some((ub) => ub.id === b.id);
-            const isSelected = selectedBadge === b.id;
-            return (
-              <TouchableOpacity
-                key={b.id}
-                disabled={!unlocked}
-                onPress={() => unlocked && setSelectedBadge(b.id)}
-                style={[
-                  styles.badgeWrapper,
-                  isSelected && styles.badgeSelected,   // 
-                  !unlocked && { opacity: 0.3 },
-                ]}
-              >
-                <Image source={b.icon} style={styles.badgeIcon} />
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+              <Text style={styles.cardTitle}>Rewards</Text>
+              <TouchableOpacity onPress={() => navigation.navigate("Rewards", { total: totalPoints })}>
+                <Text style={styles.linkText}>See All ›</Text>
               </TouchableOpacity>
-            );
-          })}
+            </View>
+
+            {/* Badges */}
+            <Text style={styles.sectionTitle}>Badges</Text>
+            <View style={styles.badgeRow}>
+              {BADGES.map((b) => {
+                const unlocked = unlockedBadges.some((ub) => ub.id === b.id);
+                const isSelected = selectedBadge === b.id;
+                return (
+                  <TouchableOpacity
+                    key={b.id}
+                    disabled={!unlocked}
+                    onPress={() => unlocked && handleSelectBadge(b.id)}
+                    style={[
+                      styles.badgeWrapper,
+                      isSelected && styles.badgeSelected,   //
+                      !unlocked && { opacity: 0.3 },
+                    ]}
+                  >
+                    <Image source={b.icon} style={styles.badgeIcon} />
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+
+            {/* Titles */}
+            <Text style={styles.sectionTitle}>Title</Text>
+            <View style={styles.titlesContainer}>
+              {TITLES.map((t) => {
+                const unlocked = unlockedTitles.some((ut) => ut.id === t.id);
+                const isSelected = selectedTitle === t.id;
+
+                return (
+                  <TouchableOpacity
+                    key={t.id}
+                    disabled={!unlocked} //
+                    onPress={() => unlocked && handleSelectTitle(t.id)}
+                    style={[
+                      styles.titleBadge,
+                      isSelected && unlocked && styles.titleBadgeSelected,
+                      !unlocked && styles.titleBadgeLocked, //
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.titleText,
+                        !unlocked && styles.titleTextLocked, //
+                      ]}
+                    >
+                      {t.name}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+        </ScrollView>
+        {/* Log out */}
+        <View style={{
+          position: 'absolute',
+          left: 0, right: 0, bottom: 0,
+          paddingVertical: 16, paddingHorizontal: 20,
+        }}>
+          <AppButton label={"Log Out"} onPress={() => auth.signOut()} />
         </View>
-
-
-        {/* Titles */}
-        <Text style={styles.sectionTitle}>Title</Text>
-        <View style={styles.titlesContainer}>
-          {TITLES.map((t) => {
-            const unlocked = unlockedTitles.some((ut) => ut.id === t.id);
-            const isSelected = selectedTitle === t.id;
-
-            return (
-              <TouchableOpacity
-                key={t.id}
-                disabled={!unlocked} // 
-                onPress={() => setSelectedTitle(t.id)}
-                style={[
-                  styles.titleBadge,
-                  isSelected && unlocked && styles.titleBadgeSelected, 
-                  !unlocked && styles.titleBadgeLocked, // 
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.titleText,
-                    !unlocked && styles.titleTextLocked, // 
-                  ]}
-                >
-                  {t.name}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-      </View>
-
-      {/* Log out */}
-      <TouchableOpacity style={styles.logoutBtn} onPress={() => auth.signOut()}>
-        <Text style={styles.logoutText}>Log Out</Text>
-      </TouchableOpacity>
-    </ScrollView>
+      </>
   );
 }
 
 // ===== Styles =====
 const styles = StyleSheet.create({
-  subTitle: { color: "#fff", fontSize: 20, marginTop: 12, marginBottom: 0 },
-  avatarBig: { width: 80, height: 80, borderRadius: 40 },
+  subTitle: { color: "#fff", fontSize: 20, marginTop: 12, marginBottom: -12 },
+  avatarBig: { width: 120, height: 120, borderRadius: 40, marginVertical: -10 },
   card: {
     backgroundColor: "#fff",
     margin: 12,

@@ -15,7 +15,7 @@ export default function HeaderBackButton({ targetRoute }: Props) {
         const routes = state?.routes ?? [];
         const prev = routes[routes.length - 2];
 
-        if (prev?.name === "SessionHome") {
+        if (prev?.name === "SessionHome" || prev?.name === "Profile") {
             navigation.goBack();
             return;
         }
@@ -27,7 +27,7 @@ export default function HeaderBackButton({ targetRoute }: Props) {
             onPress={onPress}
             activeOpacity={0.8}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            style={{ marginBottom: 8, width: 36, height: 36 }}
+            style={{ marginBottom: 4, width: 36, height: 36 }}
         >
             <View
                 style={{

@@ -8,6 +8,7 @@ import type { RouteProp } from "@react-navigation/native";
 import type { ProfileStackParamList } from "@/navigation/ProfileNavigator";
 
 import { baseStyles } from "@/shared/styles/BaseStyle";
+import HeaderBackButton from "@/shared/components/HeaderBackButton";
 
 type R = RouteProp<ProfileStackParamList, "Rewards">;
 
@@ -27,28 +28,25 @@ export default function RewardsScreen() {
         <View style={styles.screen}>
 
         {/* header */}
-        <View style={baseStyles.header}>
-                <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-                    <Text style={styles.backIcon}>‹</Text>
-                </TouchableOpacity>
-
-            <Text style={styles.kicker}>Little wins add up</Text>
-            <Text style={styles.title}>Rewards</Text>
-            <Text style={styles.subtitle}>
+        <View style={[baseStyles.header, {paddingTop: 40}]}>
+            <HeaderBackButton targetRoute={"Profile"} />
+            <Text style={baseStyles.headerTag}>Little wins add up</Text>
+            <Text style={baseStyles.headerTitle}>Rewards</Text>
+            <Text style={baseStyles.headerSubtitle}>
             Celebrate your progress with badges and titles!
             </Text>
         </View>
 
-        <ScrollView contentContainerStyle={{ padding: 16 }}>
+        <ScrollView contentContainerStyle={{ padding: 20 }}>
             {/* Points */}
-            <View style={styles.card}>
+            <View style={[baseStyles.card, {marginBottom: 18}]}>
             <Text style={styles.cardTitle}>Current Points:</Text>
             <Text style={styles.cardValue}>{total} pts</Text>
             </View>
 
             {/* ====== Badges ====== */}
             <Text style={styles.sectionH}>Badges</Text>
-            <View style={styles.listCard}>
+            <View style={[baseStyles.card, {paddingHorizontal: 0, paddingTop: 0, paddingBottom: 0}]}>
             {BADGES.map((b, idx) => {
                 const unlocked = isUnlocked(unlockedBadges, b.id);
                 return (
@@ -82,7 +80,7 @@ export default function RewardsScreen() {
 
             {/* ====== Titles ====== */}
             <Text style={[styles.sectionH, { marginTop: 18 }]}>Title</Text>
-            <View style={styles.listCard}>
+            <View style={[baseStyles.card, {paddingHorizontal: 0, paddingTop: 0, paddingBottom: 0}]}>
             {TITLES.map((t, idx) => {
                 const unlocked = isUnlocked(unlockedTitles, t.id);
                 return (
