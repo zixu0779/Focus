@@ -9,7 +9,7 @@ export const styles = StyleSheet.create({
 
     header: {
         backgroundColor: colors.primary,
-        paddingTop: 80,
+        paddingTop: 100,
         paddingBottom: 40,
         paddingHorizontal: 30,
         marginHorizontal: -10,
@@ -36,7 +36,8 @@ export const styles = StyleSheet.create({
         color: "white",
         fontSize: 14,
         fontStyle: "italic",
-        marginTop: 8
+        marginTop: 8,
+        marginBottom: -20,
     },
     
     stats: {
