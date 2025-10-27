@@ -269,15 +269,17 @@ export default function GroupSession() {
     useEffect(() => {
         if (!groupId || !sid) return;
         const ref = doc(db, "groups", groupId, "sessions", sid);
-        return onSnapshot(ref, (snap) => {
+        return onSnapshot(ref, async (snap) => {
             const sum = (snap.data() as GroupSessionSummary) || null; // group summary
             if (sum) {
                 setSumFocusMs(sum.focusTotalMs ?? 0);
                 setSumChallenges(sum.challengesDone ?? 0);
                 setSumPoints(sum.pointsEarned ?? 0);
                 if (sum.finishedAt) {
-                    clearMyGroupPointer().catch(() => {});
-                    if (!isHost) nav.replace("SessionReview");
+                    await clearMyGroupPointer();
+                    await syncGroupSummaryToUser(groupId, sid, sum.finishedAt);
+                    if (!isHost) nav.replace("SessionReview", { kind: "group", groupId, sid });
+                    return;
                 }
                 if (subpool) return;
                 const spIds = (sum as any).challengeSubpool ?? [];
@@ -334,6 +336,7 @@ export default function GroupSession() {
                 challengeSubpool: (sum as any).challengeSubpool ?? [],
             };
             const ref = userGroupSessionRef(auth.currentUser!.uid, sid);
+            console.log(ref)
             await setDoc(ref, base, { merge: true });
 
         } catch (e) {
@@ -549,11 +552,14 @@ export default function GroupSession() {
                 } catch (e: any) { console.error(e, "Failed to delete current session"); }
             } else {
                 // participants also update theirs
+                try {
+                    await updateDoc(doc(db, "users", auth.currentUser!.uid, "group_sessions", sid), { finishedAt });
+                } catch (e: any) { console.error(e, "Failed to end user session"); }
             }
             const stateDocRef = doc(db, "users", auth.currentUser!.uid, "state", "lobbyGroup");
             await deleteDoc(stateDocRef);
             await syncGroupSummaryToUser(groupId, sid, finishedAt);
-            await clearMyGroupPointer().catch(() => {});
+            await clearMyGroupPointer();
 
             if (!isFocused || !appActive) {
                 try {
