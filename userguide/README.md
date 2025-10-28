@@ -64,7 +64,7 @@ After selecting a group, it will bring you to a page to view all the group membe
 </p>
 
 ## Leaderboard and user profile
-The Leaderboard tab shows each of your groups, and the members of each group ranked on a leaderboard by their total number of points. The Profile tab displays basic personal information, the log out option and also the rewards page, where new badges and titles can be unlocked and equipped based on your points total. 
+The Leaderboard tab shows each of your groups, and the members of each group ranked on a leaderboard by their total number of points. The Profile tab displays basic personal information, the log out option and also the rewards page, where new badges and titles can be unlocked and equipped based on your points total. There is a section linking to your personal session log at the bottom of the profile page as well.
 <p align="center">
     <img src="./images/leaderboard.png" alt="Leaderboard" width="200" />
     <img src="./images/profile.png" alt="Profile" width="200" />
