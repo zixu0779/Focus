@@ -5,6 +5,32 @@ import {
 import {baseStyles} from "@/shared/styles/BaseStyle";
 import {colors} from "@/shared/styles/themes";
 
+export function usePressBounce() {
+    const scale = useRef(new Animated.Value(1)).current;
+    const loopRef = useRef<Animated.CompositeAnimation | null>(null);
+
+    const onPressIn = () => {
+        if (loopRef.current) return;
+        loopRef.current = Animated.loop(
+            Animated.sequence([
+                Animated.timing(scale, { toValue: 0.96, duration: 200, useNativeDriver: true }),
+                Animated.timing(scale, { toValue: 1,    duration: 200, useNativeDriver: true }),
+            ])
+        );
+        loopRef.current.start();
+    };
+
+    const onPressOut = () => {
+        if (loopRef.current) {
+            loopRef.current.stop();
+            loopRef.current = null;
+        }
+        Animated.timing(scale, { toValue: 1, duration: 100, useNativeDriver: true }).start();
+    };
+
+    return { scale, onPressIn, onPressOut };
+}
+
 type ButtonProps = {
     label: string;
     onPress?: () => void | Promise<void>;
@@ -18,48 +44,11 @@ export default function AppButton({
                                 label, onPress, loading, style, labelStyle, disabled = false
                             }: ButtonProps) {
     const isDisabled = !!disabled || !!loading;
-
-    const scale = useRef(new Animated.Value(1)).current;
-    const loopAnim = useRef<Animated.CompositeAnimation | null>(null);
-    const startLoop = () => {
-        if (loopAnim.current) return;
-        loopAnim.current = Animated.loop(
-            Animated.sequence([
-                Animated.timing(scale, {
-                    toValue: 0.96,
-                    duration: 200,
-                    useNativeDriver: true,
-                }),
-                Animated.timing(scale, {
-                    toValue: 1,
-                    duration: 200,
-                    useNativeDriver: true,
-                }),
-            ])
-        );
-        loopAnim.current.start();
-    };
-
-    const stopLoop = () => {
-        if (loopAnim.current) {
-            loopAnim.current.stop();
-            loopAnim.current = null;
-        }
-        Animated.timing(scale, {
-            toValue: 1,
-            duration: 100,
-            useNativeDriver: true,
-        }).start();
-    };
-
-    const handlePress = () => {
-        if (isDisabled) return;
-        onPress?.();
-    };
+    const { scale, onPressIn, onPressOut } = usePressBounce();
 
     return (
-        <Pressable onPressIn={startLoop} onPressOut={stopLoop}
-            onPress={handlePress} disabled={isDisabled}>
+        <Pressable onPressIn={onPressIn} onPressOut={onPressOut}
+            onPress={() => !isDisabled && onPress?.()} disabled={isDisabled}>
             {({ pressed }) => (
                 <Animated.View
                     style={[
@@ -76,7 +65,6 @@ export default function AppButton({
                     <Text style={[baseStyles.buttonText, labelStyle]}>{label}</Text>
                 </Animated.View>
             )}
-
         </Pressable>
     );
 }

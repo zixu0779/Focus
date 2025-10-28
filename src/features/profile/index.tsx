@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import {View, Text, StyleSheet, Image, ScrollView, TouchableOpacity, Pressable} from "react-native";
+import {View, Text, StyleSheet, Image, ScrollView, TouchableOpacity, Pressable, Animated} from "react-native";
 import { auth, db } from "@/shared/firebase";
 import { baseStyles } from "@/shared/styles/BaseStyle";
 import {doc, getDoc, getDocs, collection, setDoc} from "firebase/firestore";
@@ -11,7 +11,7 @@ import { getUnlockedBadges, getUnlockedTitles } from "./unlock";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { ProfileStackParamList } from "@/navigation/ProfileNavigator";
-import AppButton from "@/shared/components/AppButton";
+import AppButton, {usePressBounce} from "@/shared/components/AppButton";
 import {colors} from "@/shared/styles/themes";
 import {UserDoc, WithId} from "@/shared/types/models";
 import Feather from "@expo/vector-icons/Feather";
@@ -142,7 +142,7 @@ export default function Profile() {
     navigation.navigate("GroupUser", { userData: myData! });
   }
 
-  //
+  const { scale, onPressIn, onPressOut } = usePressBounce();
   return (
       <View style={baseStyles.screen}>
         {/* Header */}
@@ -168,8 +168,8 @@ export default function Profile() {
           {/* Personal Info */}
           <View style={[baseStyles.card, {marginHorizontal: 20, marginTop: 20}]}>
             <Text style={styles.cardTitle}>Personal Information</Text>
-            <Text style={styles.info}>Email : {email}</Text>
-            <Text style={styles.info}>🎯 Total Points: {totalPoints}</Text>
+            <Text style={styles.info}>Email: {email}</Text>
+            <Text style={styles.info}>Total Points: {totalPoints}</Text>
           </View>
 
           {/* Rewards */}
@@ -237,12 +237,14 @@ export default function Profile() {
               })}
             </View>
           </View>
-          <View style={[baseStyles.card, {marginHorizontal: 20, marginVertical: 20}]}>
-            <TouchableOpacity onPress={gotoGroupUser} style={{flexDirection: "row", justifyContent: "space-between", alignItems: "center"}}>
+          <Pressable onPress={gotoGroupUser} onPressIn={onPressIn} onPressOut={onPressOut}>
+            <Animated.View style={[baseStyles.card,
+                {transform: [{ scale }], marginHorizontal: 20, marginVertical: 20,
+                  flexDirection: "row", justifyContent: "space-between", alignItems: "center"}]}>
               <Text style={[styles.cardTitle, {marginBottom: 0}]}>Session Records</Text>
               <Feather name="chevron-right" size={24} color="black" />
-            </TouchableOpacity>
-          </View>
+            </Animated.View>
+          </Pressable>
         </ScrollView>
         {/* Log out */}
         <View style={{
