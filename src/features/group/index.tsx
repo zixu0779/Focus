@@ -9,6 +9,7 @@ import {GroupDoc, WithId} from "@/shared/types/models";
 import { useNavigation } from "@react-navigation/native";
 import { styles } from "@/shared/styles/GroupListStyle";
 import * as Clipboard from 'expo-clipboard';
+import AppButton from "@/shared/components/AppButton";
 
 export default function GroupScreen() {
     const uid = auth.currentUser?.uid ?? null;
@@ -95,12 +96,8 @@ export default function GroupScreen() {
     // Buttons
     const Buttons = () => (
         <View style={styles.buttonRow}>
-            <TouchableOpacity style={styles.button} onPress={() => setShowJoin(true)}>
-                <Text style={styles.buttonText}>Join a group</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.button} onPress={() => setShowCreate(true)}>
-                <Text style={styles.buttonText}>Create new group</Text>
-            </TouchableOpacity>
+            <AppButton label={"Join a group"} onPress={() => setShowJoin(true)} />
+            <AppButton label={"Create new group"} onPress={() => setShowCreate(true)} />
         </View>
     );
 

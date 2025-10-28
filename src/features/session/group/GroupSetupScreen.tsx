@@ -1,5 +1,5 @@
 import React, {useEffect, useLayoutEffect, useMemo, useRef, useState} from "react";
-import {View, Text, TextInput, TouchableOpacity, FlatList} from "react-native";
+import {View, Text, TextInput, TouchableOpacity, FlatList, Animated, Pressable} from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import {
@@ -19,7 +19,7 @@ import {auth, db} from "@/shared/firebase";
 import {deleteDoc, doc, getDoc, onSnapshot, setDoc} from "firebase/firestore";
 import {lobbyDocRef} from "@/features/session/group/groupSessionDocHelpers";
 import AppInlineButton from "@/shared/components/AppInlineButton";
-import AppButton from "@/shared/components/AppButton";
+import AppButton, {usePressBounce} from "@/shared/components/AppButton";
 import {genId} from "@/features/session";
 import HeaderBackButton from "@/shared/components/HeaderBackButton";
 import {useNotice} from "@/shared/components/FloatingNotice";
@@ -398,6 +398,7 @@ export default function GroupSetupScreen() {
         } catch { return ""; }
     }
 
+    const { scale, onPressIn, onPressOut } = usePressBounce();
     return (
         <View style={styles.screen}>
             <View style={[styles.header, {paddingTop: 40}]}>
@@ -409,16 +410,19 @@ export default function GroupSetupScreen() {
 
             <View style={[styles.pageItemContainer, {paddingHorizontal: 28, paddingTop: 20, gap: 20}]}>
                 {/* 1) Show focus duration and challenge pool*/}
-                <View style={[styles.card, {paddingBottom: 10, paddingTop: 10}]}>
-                    <View style={styles.cardInfoRow}>
-                        <Text style={styles.cardInfoTitle}>Focus Time: </Text>
-                        <Text style={styles.cardInfoText}>{humanTime}</Text>
-                    </View>
-                    <View style={styles.cardInfoRow}>
-                        <Text style={styles.cardInfoTitle}>Selected Challenges: </Text>
-                        <Text style={styles.cardInfoText}>{effectiveChallengeCount}</Text>
-                    </View>
-                </View>
+                <Pressable onPressIn={onPressIn} onPressOut={onPressOut}
+                           onPress={() => {nav.goBack()}}>
+                    <Animated.View style={[styles.card, { transform: [{ scale }], paddingBottom: 10, paddingTop: 10 }]}>
+                        <View style={styles.cardInfoRow}>
+                            <Text style={styles.cardInfoTitle}>Focus Time: </Text>
+                            <Text style={styles.cardInfoText}>{humanTime}</Text>
+                        </View>
+                        <View style={styles.cardInfoRow}>
+                            <Text style={styles.cardInfoTitle}>Selected Challenges: </Text>
+                            <Text style={styles.cardInfoText}>{effectiveChallengeCount}</Text>
+                        </View>
+                    </Animated.View>
+                </Pressable>
                 <View style={[styles.divider, {marginVertical: 0}]}/>
 
                 {/* 2) Select group and gen invite code*/}

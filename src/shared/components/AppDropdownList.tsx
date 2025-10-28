@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import {sessionStyles as styles} from "@/shared/styles/SessionStyle";
 import {colors} from "@/shared/styles/themes";
+import Feather from "@expo/vector-icons/Feather";
 
 type Item = { id: string; label: string };
 
@@ -90,7 +91,12 @@ export function AppDropdownList({
                         <Text style={{ fontSize: 18, fontWeight: "600", color: selected ? "#111827" : "#9CA3AF" }}>
                             {selected ? selected.label : placeholder}
                         </Text>
-                        <Text style={{ fontSize: 18, color: "#111827" }}>{open ? "▴" : "▾"}</Text>
+                        <Text style={{ fontSize: 18, color: "#111827" }}>
+                            {open
+                                ? <Feather name="chevron-up" size={24} color="black" />
+                                : <Feather name="chevron-down" size={24} color="black" />
+                            }
+                        </Text>
                     </View>
                 </TouchableOpacity>
 
