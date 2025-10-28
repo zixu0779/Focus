@@ -1,10 +1,8 @@
 import React, { useEffect, useState } from "react";
-import { View, Text, StyleSheet, Image, ScrollView, TouchableOpacity } from "react-native";
+import {View, Text, StyleSheet, Image, ScrollView, TouchableOpacity, Pressable} from "react-native";
 import { auth, db } from "@/shared/firebase";
 import { baseStyles } from "@/shared/styles/BaseStyle";
 import {doc, getDoc, getDocs, collection, setDoc} from "firebase/firestore";
-import { Picker } from "@react-native-picker/picker";
-import { useRouter, Link } from "expo-router";
 // import { useNavigation } from '@react-navigation/native';
 
 import { BADGES, TITLES } from "./thresholds";
@@ -14,6 +12,9 @@ import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { ProfileStackParamList } from "@/navigation/ProfileNavigator";
 import AppButton from "@/shared/components/AppButton";
+import {colors} from "@/shared/styles/themes";
+import {UserDoc, WithId} from "@/shared/types/models";
+import Feather from "@expo/vector-icons/Feather";
 
 type Nav = NativeStackNavigationProp<ProfileStackParamList, "Profile">;
 
@@ -22,9 +23,9 @@ export default function Profile() {
   const [username, setUsername] = useState<string>("");
   const [email, setEmail] = useState<string>("");
   const [totalPoints, setTotalPoints] = useState<number>(0);
-  const [allSessionIds, setAllSessionIds] = useState<string[]>([]);
   const [selectedTitle, setSelectedTitle] = useState<string>("");
   const [selectedBadge, setSelectedBadge] = useState<string>("");
+  const [myData, setMyData] = useState<WithId<UserDoc> | null>(null);
 
   const navigation = useNavigation<Nav>();
 
@@ -38,10 +39,11 @@ export default function Profile() {
         const userRef = doc(db, "users", user.uid);
         const userSnap = await getDoc(userRef);
         if (userSnap.exists()) {
-          const data = userSnap.data();
+          const data = userSnap.data() as UserDoc;
           if (data.username && data.email) {
-            setUsername(data.username);
+            setUsername(data.nickName || data.username);
             setEmail(user.email ?? data.email ?? "");
+            setMyData({ id: userSnap.id, ...data });
           }
         }
       } catch (err) {
@@ -71,7 +73,6 @@ export default function Profile() {
           });
         }
 
-        setAllSessionIds(ids);
         setTotalPoints(total);
         console.log("✅ all SessionId:", ids);
         console.log("✅ total score:", total);
@@ -137,29 +138,33 @@ export default function Profile() {
   };
 
 
-  // 
+  function gotoGroupUser() {
+    navigation.navigate("GroupUser", { userData: myData! });
+  }
+
+  //
   return (
-      <>
-        <ScrollView style={baseStyles.screen}>
-          {/* Header */}
-          <View
-            style={[
-              baseStyles.header,
-              { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-            ]}
-          >
-            <View>
-              <Text style={baseStyles.headerTag}>Hello,</Text>
-              <Text style={baseStyles.headerTitle}>{username || "User"}</Text>
-              <Text style={styles.subTitle}>
-                {TITLES.find((t) => t.id === selectedTitle)?.name || "No Title"}
-              </Text>
-            </View>
-
-            <Image source={selectedBadgeIcon} style={styles.avatarBig} />
-
+      <View style={baseStyles.screen}>
+        {/* Header */}
+        <View
+          style={[
+            baseStyles.header,
+            { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+          ]}
+        >
+          <View>
+            <Text style={baseStyles.headerTag}>Hello,</Text>
+            <Text style={baseStyles.headerTitle}>{username || "User"}</Text>
+            <Text style={styles.subTitle}>
+              {TITLES.find((t) => t.id === selectedTitle)?.name || "No Title"}
+            </Text>
           </View>
 
+          <Image source={selectedBadgeIcon} style={styles.avatarBig} />
+
+        </View>
+
+        <ScrollView style={{marginBottom: 70}}>
           {/* Personal Info */}
           <View style={[baseStyles.card, {marginHorizontal: 20, marginTop: 20}]}>
             <Text style={styles.cardTitle}>Personal Information</Text>
@@ -232,16 +237,27 @@ export default function Profile() {
               })}
             </View>
           </View>
+          <View style={[baseStyles.card, {marginHorizontal: 20, marginVertical: 20}]}>
+            <TouchableOpacity onPress={gotoGroupUser} style={{flexDirection: "row", justifyContent: "space-between", alignItems: "center"}}>
+              <Text style={[styles.cardTitle, {marginBottom: 0}]}>Session Records</Text>
+              <Feather name="chevron-right" size={24} color="black" />
+            </TouchableOpacity>
+          </View>
         </ScrollView>
         {/* Log out */}
         <View style={{
           position: 'absolute',
           left: 0, right: 0, bottom: 0,
           paddingVertical: 16, paddingHorizontal: 20,
+          backgroundColor: colors.background,
+          shadowColor: "#000",
+          shadowOpacity: 0.1,
+          shadowOffset: { width: 0, height: -8 },
+          shadowRadius: 12,
         }}>
           <AppButton label={"Log Out"} onPress={() => auth.signOut()} />
         </View>
-      </>
+      </View>
   );
 }
 
