@@ -8,7 +8,7 @@ import {
   StyleSheet,
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
-import { alertError, alertInfo } from "@/shared/ui/alerts";
+import { alertError, alertInfo } from "@/shared/utils/alerts";
 import { signUpWithEmail } from "@/shared/firebase";
 import SafeScreen from "@/shared/components/SafeScreen";
 import {normalizeUsername, validateUsername} from "@/shared/utils/validators";

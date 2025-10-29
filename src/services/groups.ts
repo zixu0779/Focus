@@ -41,7 +41,6 @@ export async function createGroup(name: string) {
     return gRef.id;
 }
 
-// TODO: check if already joined
 export async function joinGroup(groupId: string) {
     const u = auth.currentUser;
     if (!u) throw new Error("Not signed in");
@@ -70,7 +69,6 @@ export async function joinGroup(groupId: string) {
     await batch.commit();
 }
 
-// TODO: owner issues.
 export async function leaveGroup(groupId: string) {
     const u = auth.currentUser;
     if (!u) throw new Error("Not signed in");

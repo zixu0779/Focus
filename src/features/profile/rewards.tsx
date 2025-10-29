@@ -1,7 +1,7 @@
 import React from "react";
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image,} from "react-native";
-import { BADGES, TITLES } from "./thresholds";
-import { getUnlockedBadges, getUnlockedTitles } from "./unlock";
+import { BADGES, TITLES } from "@/shared/constants/thresholds";
+import { getUnlockedBadges, getUnlockedTitles } from "@/features/profile/unlock";
 
 import { useNavigation, useRoute } from "@react-navigation/native";
 import type { RouteProp } from "@react-navigation/native";

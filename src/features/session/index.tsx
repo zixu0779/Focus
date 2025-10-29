@@ -15,7 +15,7 @@ import {
     getDoc
 } from "firebase/firestore";
 import {TimerDoc, SessionSummary, ChallengePool, Commit} from "@/shared/types/models";
-import { alertError } from "@/shared/ui/alerts";
+import { alertError } from "@/shared/utils/alerts";
 import {
     cancelOurScheduledPhaseEndNotifications,
     cancelScheduledNotification,
@@ -906,7 +906,6 @@ export default function PersonalSession() {
                         </CircularTimer>
                     </View>
                     {stage === "challenge_running" && challengeText && (
-                        // TODO: press to pop an alert
                         <View style={[styles.runningChallengeWrap, {top: runningChallengeCardTopY}]}>
                             <TouchableOpacity activeOpacity={0.8} onPress={() => showSticky(challengeText!)}>
                                 <View style={styles.card}>

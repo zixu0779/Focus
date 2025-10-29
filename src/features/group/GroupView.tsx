@@ -3,13 +3,12 @@ import { View, Text, StyleSheet, TouchableOpacity, FlatList, ActivityIndicator, 
 import { styles } from "@/shared/styles/GroupViewStyle";
 import { GroupDoc, UserDoc, WithId } from "@/shared/types/models";
 import { RouteProp, useNavigation, useRoute } from "@react-navigation/native";
-import { alertError } from "@/shared/ui/alerts";
+import { alertError } from "@/shared/utils/alerts";
 import { auth } from "@/shared/firebase";
 import { subscribeGroupMembers } from "@/services";
 import { Ionicons } from "@expo/vector-icons";
 import { GroupStackParamList } from "@/navigation/GroupsNavigator";
-import HeaderBackButton from "@/shared/components/HeaderBackButton";
-import { BADGES } from "../profile/thresholds";
+import { BADGES } from "@/shared/constants/thresholds";
 
 type GroupViewRouteProp = RouteProp<GroupStackParamList, "GroupView">;
 

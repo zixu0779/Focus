@@ -16,8 +16,8 @@ import { GroupSessionSummary, SessionSummary } from "@/shared/types/models";
 import HeaderBackButton from "@/shared/components/HeaderBackButton";
 import FontAwesome6 from '@expo/vector-icons/FontAwesome6';
 
-const CLOUDINARY_CLOUD = "dm5pjdl6s";
-const CLOUDINARY_PRESET = "comp5216";
+const CLOUDINARY_CLOUD = process.env.CLOUDINARY_CLOUD!;
+const CLOUDINARY_PRESET = process.env.CLOUDINARY_PRESET!;
 
 function sanitizePath(s: string) {
     return String(s || "").trim().replace(/[^a-zA-Z0-9._-]+/g, "_").slice(0, 120);
@@ -25,6 +25,7 @@ function sanitizePath(s: string) {
 
 // publicId shape: COMP5216/<username>/<groupOrPersonal>_sessionId
 async function uploadToCloudinary(localUri: string, publicId: string): Promise<string> {
+    console.log(CLOUDINARY_CLOUD, CLOUDINARY_PRESET);
     const data = new FormData();
     data.append("file", { uri: localUri, name: "review.jpg", type: "image/jpeg" } as any);
     data.append("upload_preset", CLOUDINARY_PRESET);

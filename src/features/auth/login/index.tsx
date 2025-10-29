@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { signInWithEmail } from "@/shared/firebase";
-import { alertError, alertInfo } from "@/shared/ui/alerts";
+import { alertError, alertInfo } from "@/shared/utils/alerts";
 import SafeScreen from "@/shared/components/SafeScreen";
 
 export default function LoginScreen() {

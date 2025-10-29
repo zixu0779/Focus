@@ -1,5 +1,3 @@
-// src/features/profile/thresholds.ts
-
 export const BADGES = [
   { id: "smile_lion", name: "Smile Lion", threshold: 0, icon: require("../../../assets/badge/lion1.png") },
   { id: "confuse_lion", name: "Confuse Lion", threshold: 30, icon: require("../../../assets/badge/lion2.png") },

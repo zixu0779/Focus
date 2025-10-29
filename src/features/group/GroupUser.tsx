@@ -3,12 +3,12 @@ import { Image, View, Text, StyleSheet, TouchableOpacity, FlatList, ActivityIndi
 import { styles } from "@/shared/styles/GroupUserStyle";
 import { GroupSessionSummary, SessionSummary, UserDoc, WithId } from "@/shared/types/models";
 import { RouteProp, useRoute } from "@react-navigation/native";
-import { alertError } from "@/shared/ui/alerts";
+import { alertError } from "@/shared/utils/alerts";
 import { auth } from "@/shared/firebase";
 import { subscribeMyGroupSessions, subscribeMySoloSessions } from "@/services";
 import { Ionicons } from "@expo/vector-icons";
 import { GroupStackParamList } from "@/navigation/GroupsNavigator";
-import { BADGES, TITLES } from "../profile/thresholds";
+import { BADGES, TITLES } from "@/shared/constants/thresholds";
 
 type GroupUserRouteProp = RouteProp<GroupStackParamList, "GroupUser">;
 

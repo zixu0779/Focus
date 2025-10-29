@@ -3,10 +3,9 @@ import {View, Text, StyleSheet, Image, ScrollView, TouchableOpacity, Pressable, 
 import { auth, db } from "@/shared/firebase";
 import { baseStyles } from "@/shared/styles/BaseStyle";
 import {doc, getDoc, getDocs, collection, setDoc} from "firebase/firestore";
-// import { useNavigation } from '@react-navigation/native';
 
-import { BADGES, TITLES } from "./thresholds";
-import { getUnlockedBadges, getUnlockedTitles } from "./unlock";
+import { BADGES, TITLES } from "@/shared/constants/thresholds";
+import { getUnlockedBadges, getUnlockedTitles } from "@/features/profile/unlock";
 
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";

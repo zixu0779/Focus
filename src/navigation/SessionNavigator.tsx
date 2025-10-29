@@ -22,7 +22,7 @@ export type SessionStackParamList = {
 
 const Stack = createNativeStackNavigator<SessionStackParamList>();
 
-export default function SessionStack() {
+export default function SessionNavigator() {
     return (
         <Stack.Navigator screenOptions={{ headerShown: false }}>
             <Stack.Screen name="SessionHome" component={PersonalSession} />

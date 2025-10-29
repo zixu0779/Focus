@@ -10,7 +10,7 @@ import {
 import { auth, sendVerificationEmail } from "@/shared/firebase";
 import { useAuth } from "@/app/providers/AuthProvider";
 import SafeScreen from "@/shared/components/SafeScreen";
-import { alertInfo, alertError } from "@/shared/ui/alerts";
+import { alertInfo, alertError } from "@/shared/utils/alerts";
 
 export default function VerifyEmailScreen() {
   const { refreshAuth } = useAuth();

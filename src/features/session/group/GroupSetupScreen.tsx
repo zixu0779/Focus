@@ -9,7 +9,7 @@ import {
     getOrCreateActiveInvite,
     observeInvite, markInviteExpired, refreshInvite, resolveGroupByInviteCode, removeAllLobbyMembers, checkLobbyInviting
 }
-    from "@/features/session/group/sessionInviteApi";
+    from "@/services/sessionInvite";
 import {AppDropdownList} from "@/shared/components/AppDropdownList";
 import {GroupDoc, GroupSessionSummary, WithId} from "@/shared/types/models";
 import {subscribeMyGroups} from "@/services";

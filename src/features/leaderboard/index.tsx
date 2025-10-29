@@ -6,7 +6,7 @@ import {
   subscribeMyGroups,
   type LeaderboardRowWithUser
 } from "@/services";
-import { alertError } from "@/shared/ui/alerts";
+import { alertError } from "@/shared/utils/alerts";
 import { baseStyles } from "@/shared/styles/BaseStyle";
 import { auth, db } from "@/shared/firebase";
 import {
@@ -16,7 +16,7 @@ import {
   query,
   where,
 } from "firebase/firestore";
-import { BADGES } from "@/features/profile/thresholds";
+import { BADGES } from "@/shared/constants/thresholds";
 
 export default function LeaderboardScreen() {
   const [groups, setGroups] = useState<Array<WithId<GroupDoc>>>([]);

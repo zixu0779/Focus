@@ -4,7 +4,7 @@ import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import SafeScreen from "@/shared/components/SafeScreen";
 import { auth } from "@/shared/firebase";
 import { createGroup, joinGroup, leaveGroup, subscribeMyGroups } from "@/services";
-import { alertInfo, alertError } from "@/shared/ui/alerts";
+import { alertInfo, alertError } from "@/shared/utils/alerts";
 import {GroupDoc, WithId} from "@/shared/types/models";
 import { useNavigation } from "@react-navigation/native";
 import { styles } from "@/shared/styles/GroupListStyle";
