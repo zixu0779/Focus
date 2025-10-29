@@ -1,6 +1,6 @@
 # COMP5216 Tutorial 01 Group 03
 
-## Group Study and Health Interaction Platform
+## FOCUS - Group Study and Health Interaction Platform
 **Objective:** Promote collaborative study while promoting good physical and mental health. We want to give users motivation to study, while emphasising a helpful approach which is productive, engaging, and rewarding.
 
 **UN Goals:** Good Health and Wellbeing (3) and Quality Education (4)
@@ -11,45 +11,30 @@
 - Nathan Yuen (510432775)
 - Ziqi Xu (540393363)
 
-### Features
-- Study timer, breaks and health challenges spaced between study sessions
-- Randomised group health challenges varying in type and target
-- Points rewarded for completing study sessions and challenges, able to be used to purchase badges and titles
-- Personal study diary to view past session logs
-- Groups to study together and view each other's study logs
-- Leaderboard to view group rankings based on points
-- User profile to view details, change password and see collected badges/titles
-- Home page with snippets of information and stats such as total time studied, challenges completed
+## Key Features
+- Study timer with breaks and health challenges spaced throughout study sessions
+- Selection menu of health challenges, varying in type and target
+- Points rewarded for completing challenges, used to unlock new badges and titles
+- Finish a study session by uploading a photo of completed work and adding a caption
+- Personal study diary to view a log of past sessions, attached media and statistics
+- Groups to study together in synchronised sessions and view each other's study diaries
+- Leaderboard to view group member rankings based on points
+- User profile to view personal details and see collected badges/titles
 
-### Mobile Technologies
-- **Real-Time Network Sync:** synchronised group study sessions, show points leaderboard with group members, view friend profiles and study logs
-- **Push Notifications & Haptics:** alert the user to complete a challenge, or reminder that a break is over and the session continues
-- **Camera:** take a picture of your completed work after the study session, keeping a diary of the work you've done
-- **External APIs:** integration with services such as sharing to social media platforms, or scheduling sessions on the calendar app
+## Installation Guide
+1. First...
 
-### Current Functions
-- App skeleton established
-- Login and registration functionality with email verification
-- Group creation and basic management
-- Leaderboard page
-- Basic session timer with notifications and haptics
-- Basic random challenge generator, included in session breaks
-- Basic user profile page
+## Source Code - Key Components
+### File Structure
+#### /src/features
+This is where the the bulk of the application lies, in the frontend React Native pages. They are separated into directories by feature.
 
-### TODO Items
-- Start styling according to hi-fi prototypes
-- Extend Firestore to store study session data such as picture, challenges completed, caption
-- Design and initialise challenges
-- Configure default session and challenge settings
-- Add study logs to user profile page
-- Users on leaderboard display badges/titles next to their name
-- Rewards page to purchase items with points
-- Post study session options such as uploading picture and sharing to social media
-- Structuring home page into widgets for easy viewing and accesible overview
-- Implementing group view page and browsing user study logs
-- Integrate APIs, e.g. calendar scheduling, social media sharing
+### Libraries and Services
+#### Firebase
+Firestore was used as the database...
 
-### Current Challenges
-- Figuring out mobile network integration and the scope of what we can achieve with that
-- Developing a consistent and uniform UI style across the app
-- Generally managing the app functionality scope
+#### React Navigation
+React Navigation was used to control routing...
+
+### Demo Account
+You can use...
