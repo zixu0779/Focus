@@ -5,7 +5,6 @@ import * as Haptics from "expo-haptics";
 import { auth, db } from "@/shared/firebase";
 import {
     deleteDoc,
-    doc,
     increment,
     onSnapshot,
     setDoc,
@@ -34,6 +33,11 @@ import { ExpandableCard } from "@/shared/components/ExpandableCard";
 import {DEFAULT_CHALLENGES} from "@/shared/constants";
 import {formatHMS, formatHumanTime, splitSeconds} from "@/features/session";
 import {useNotice} from "@/shared/components/FloatingNotice";
+import {
+    groupCurrentSessionDocRef, groupDocRef, groupSessionCommitDocRef,
+    groupSessionDocRef,
+    userCurrentGroupSessionDocRef, userGroupSessionDocRef, userLobbyGroupDocRef
+} from "@/features/session/sessionDocHelpers";
 
 // ---------------- types ----------------
 export type Stage =
@@ -243,7 +247,7 @@ export default function GroupSession() {
             } catch {}
         })();
 
-        const ref = doc(db, "groups", groupId, "sessions", "current");
+        const ref = groupCurrentSessionDocRef(groupId);
         return onSnapshot(ref, (snap) => {
             const data = (snap.data() as GroupTimerDoc) || null;
             setSession(data);
@@ -270,7 +274,7 @@ export default function GroupSession() {
     // summary (groups/{gid}/sessions/{sid})
     useEffect(() => {
         if (!groupId || !sid) return;
-        const ref = doc(db, "groups", groupId, "sessions", sid);
+        const ref = groupSessionDocRef(groupId, sid);
         return onSnapshot(ref, async (snap) => {
             const sum = (snap.data() as GroupSessionSummary) || null; // group summary
             if (sum) {
@@ -300,27 +304,20 @@ export default function GroupSession() {
 
 
     // ---------------- group helpers ----------------
-    function myGroupPtrRef(uid: string) {
-        return doc(db, "users", uid, "state", "groupCurrent");
-    }
     async function setMyGroupPointer(groupId: string, sid: string) {
         const uid = auth.currentUser?.uid;
         if (!uid) return;
-        await setDoc(myGroupPtrRef(uid), { groupId, sid, updatedAt: Date.now() }, { merge: true });
+        await setDoc(userCurrentGroupSessionDocRef(uid), { groupId, sid, updatedAt: Date.now() }, { merge: true });
     }
     async function clearMyGroupPointer() {
         const uid = auth.currentUser?.uid;
         if (!uid) return;
-        try { await deleteDoc(myGroupPtrRef(uid)); } catch {}
+        try { await deleteDoc(userCurrentGroupSessionDocRef(uid)); } catch {}
     }
 
-    // --- user history helpers ---
-    function userGroupSessionRef(uid: string, sid: string) {
-        return doc(db, "users", uid, "group_sessions", sid);
-    }
     async function syncGroupSummaryToUser(groupId: string, sid: string, finishedAt: number) {
         try {
-            const sumSnap = await getDoc(doc(db, "groups", groupId, "sessions", sid));
+            const sumSnap = await getDoc(groupSessionDocRef(groupId, sid));
             if (!sumSnap.exists()) return;
             const sum = sumSnap.data() as GroupSessionSummary;
             const hostId = (sum as any).hostId as string | undefined;
@@ -337,7 +334,7 @@ export default function GroupSession() {
                 pointsEarned: (sum as any).pointsEarned ?? 0,
                 challengeSubpool: (sum as any).challengeSubpool ?? [],
             };
-            const ref = userGroupSessionRef(auth.currentUser!.uid, sid);
+            const ref = userGroupSessionDocRef(auth.currentUser!.uid, sid);
             await setDoc(ref, base, { merge: true });
 
         } catch (e) {
@@ -347,7 +344,7 @@ export default function GroupSession() {
 
     async function getGroupOwnerId(groupId: string): Promise<string | null> {
         try {
-            const gsnap = await getDoc(doc(db, "groups", groupId));
+            const gsnap = await getDoc(groupDocRef(groupId));
             if (!gsnap.exists()) return null;
             const g = gsnap.data() as any;
             return (g.ownerId ?? null) as string | null;
@@ -361,7 +358,7 @@ export default function GroupSession() {
         const hostId = hostIdRef.current as string;
 
         await setDoc(
-            doc(db, "groups", groupId, "sessions", sid),
+            groupSessionDocRef(groupId, sid),
             {
                 groupId,
                 hostId,
@@ -378,9 +375,9 @@ export default function GroupSession() {
     async function commitPhaseTx(s: TimerDoc) {
         if (!groupId || !sid) throw new Error("missing groupId or sid");
 
-        const currentRef = doc(db, "groups", groupId, "sessions", "current");
-        const summaryRef = doc(db, "groups", groupId, "sessions", sid);
-        const commitRef = doc(db, "groups", groupId, "sessions", sid, "commits", s.phaseUid as string);
+        const currentRef = groupCurrentSessionDocRef(groupId);
+        const summaryRef = groupSessionDocRef(groupId, sid);
+        const commitRef = groupSessionCommitDocRef(groupId, sid, s.phaseUid as string);
 
         await runTransaction(db, async (tx) => {
             const sessSnap = await tx.get(currentRef);
@@ -457,7 +454,7 @@ export default function GroupSession() {
             await clearScheduledNotification();
             const tick = Date.now();
             const hostId = hostIdRef.current as string;
-            await setDoc(doc(db, "groups", groupId, "sessions", "current"), {
+            await setDoc(groupCurrentSessionDocRef(groupId), {
                 hostId: hostId,
                 summaryId: sid,
                 mode,
@@ -487,7 +484,7 @@ export default function GroupSession() {
             const add = session.recentStartAt ? Math.max(0, t - session.recentStartAt) : 0;
             const newAccum = session.accumulatedMs + add;
             await clearScheduledNotification();
-            await updateDoc(doc(db, "groups", groupId, "sessions", "current"), {
+            await updateDoc(groupCurrentSessionDocRef(groupId), {
                 runState: "paused",
                 recentStartAt: null,
                 accumulatedMs: newAccum,
@@ -505,7 +502,7 @@ export default function GroupSession() {
         try {
             await clearScheduledNotification();
             const tick = Date.now();
-            await updateDoc(doc(db, "groups", groupId, "sessions", "current"), {
+            await updateDoc(groupCurrentSessionDocRef(groupId), {
                 runState: "running",
                 recentStartAt: tick,
             });
@@ -536,7 +533,7 @@ export default function GroupSession() {
         if (!isHost || !session) return;
         try {
             await clearScheduledNotification();
-            await updateDoc(doc(db, "groups", groupId, "sessions", "current"), { mode: "idle" } as Partial<TimerDoc>);
+            await updateDoc(groupCurrentSessionDocRef(groupId), { mode: "idle" } as Partial<TimerDoc>);
         } catch (e: any) {
             alertError(e, "Failed to skip challenge");
         }
@@ -550,18 +547,18 @@ export default function GroupSession() {
             const finishedAt = Date.now();
             if (isHost) {
                 try {
-                    await updateDoc(doc(db, "groups", groupId, "sessions", sid), { finishedAt });
+                    await updateDoc(groupSessionDocRef(groupId, sid), { finishedAt });
                 } catch (e: any) { console.error(e, "Failed to end session"); }
                 try {
-                    await deleteDoc(doc(db, "groups", groupId, "sessions", "current"));
+                    await deleteDoc(groupCurrentSessionDocRef(groupId));
                 } catch (e: any) { console.error(e, "Failed to delete current session"); }
             } else {
                 // participants also update theirs
                 try {
-                    await updateDoc(doc(db, "users", auth.currentUser!.uid, "group_sessions", sid), { finishedAt });
+                    await updateDoc(userGroupSessionDocRef(auth.currentUser!.uid, sid), { finishedAt });
                 } catch (e: any) { console.error(e, "Failed to end user session"); }
             }
-            const stateDocRef = doc(db, "users", auth.currentUser!.uid, "state", "lobbyGroup");
+            const stateDocRef = userLobbyGroupDocRef(auth.currentUser!.uid);
             await deleteDoc(stateDocRef);
             await syncGroupSummaryToUser(groupId, sid, finishedAt);
             await clearMyGroupPointer();

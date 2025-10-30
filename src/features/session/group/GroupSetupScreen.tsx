@@ -1,5 +1,15 @@
-import React, {useEffect, useLayoutEffect, useMemo, useRef, useState} from "react";
-import {View, Text, TextInput, TouchableOpacity, FlatList, Animated, Pressable} from "react-native";
+import React, {useEffect, useMemo, useRef, useState} from "react";
+import {
+    View,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    FlatList,
+    Animated,
+    Pressable,
+    findNodeHandle,
+    useWindowDimensions
+} from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import {
@@ -16,13 +26,22 @@ import {subscribeMyGroups} from "@/services";
 import {sessionStyles as styles} from "@/shared/styles/SessionStyle";
 import {colors, fontWeights} from "@/shared/styles/themes";
 import {auth, db} from "@/shared/firebase";
-import {deleteDoc, doc, getDoc, onSnapshot, setDoc} from "firebase/firestore";
-import {lobbyDocRef} from "@/features/session/group/groupSessionDocHelpers";
+import {deleteDoc, getDoc, onSnapshot, setDoc} from "firebase/firestore";
+import {
+    groupCurrentSessionDocRef, groupSessionDocRef,
+    groupSessionPresetDocRef,
+    lobbyDocRef,
+    userLobbyGroupDocRef
+} from "@/features/session/sessionDocHelpers";
 import AppInlineButton from "@/shared/components/AppInlineButton";
 import AppButton, {usePressBounce} from "@/shared/components/AppButton";
 import {genId} from "@/features/session";
 import HeaderBackButton from "@/shared/components/HeaderBackButton";
 import {useNotice} from "@/shared/components/FloatingNotice";
+import Feather from "@expo/vector-icons/Feather";
+import {MaterialIcons} from "@expo/vector-icons";
+import {useBottomTabBarHeight} from "@react-navigation/bottom-tabs";
+import {useSafeAreaInsets} from "react-native-safe-area-context";
 
 export default function GroupSetupScreen() {
     const nav = useNavigation<any>();
@@ -64,6 +83,28 @@ export default function GroupSetupScreen() {
     // exclusion logic
     const disableJoin = !!groupId;
     const disableGroupSelect = !!joinedGid;
+
+    // Measure List height
+    const { height: screenH } = useWindowDimensions();
+    const insets = useSafeAreaInsets();
+    const tabBarH = (() => { try { return useBottomTabBarHeight(); } catch { return 0; } })();
+
+    const [triggerBottom, setTriggerBottom] = useState<number | null>(null);
+    const [maxListH, setMaxListH] = useState<number>(280);
+    const triggerRef = useRef<View>(null);
+
+    useEffect(() => {
+        if (triggerBottom == null) return;
+        const GAP = 8;
+        const bottomSafe = insets.bottom ?? 0;
+        const bottomBars = (tabBarH ?? 0) + bottomSafe + 30;
+
+        const avail = Math.max(0, screenH - bottomBars - triggerBottom - GAP);
+        const MIN = 120;
+        const MAX = 400;
+        const clamped = Math.max(MIN, Math.min(avail, MAX));
+        setMaxListH(clamped);
+    }, [triggerBottom, screenH, insets.bottom, tabBarH]);
 
     // subscribe my groups - group select
     const [groups, setGroups] = useState<Array<WithId<GroupDoc>>>([]);
@@ -149,7 +190,7 @@ export default function GroupSetupScreen() {
         // Recover lobby state on mount, if is host, set groupId, else set joinedGid
         let cancelled = false;
         (async () => {
-            const stateDocRef = doc(db, "users", meUid!, "state", "lobbyGroup");
+            const stateDocRef = userLobbyGroupDocRef(meUid!);
             const snap = await getDoc(stateDocRef);
             if (!snap.exists()) return;
             const data = snap.data() as any;
@@ -172,7 +213,7 @@ export default function GroupSetupScreen() {
         if (!joinedGid) return;
 
         try {
-            const ref = doc(db, "groups", joinedGid, "sessions", "current");
+            const ref = groupCurrentSessionDocRef(joinedGid);
             const unsub = onSnapshot(ref, async (snap) => {
                 const cur = snap.data() as any | undefined;
                 if (!cur) return;
@@ -206,7 +247,7 @@ export default function GroupSetupScreen() {
             setEffectiveChallengeCount(challengePoolId.size);
             return;
         }
-        const ref = doc(db, "groups", gid, "sessions", "preset");
+        const ref = groupSessionPresetDocRef(gid);
         const unsub = onSnapshot(ref, (snap) => {
             if (!snap.exists()) {
                 setEffectiveFocusSec((focusH || 0) * 3600 + (focusM || 0) * 60 + (focusS || 0));
@@ -245,7 +286,7 @@ export default function GroupSetupScreen() {
         try {
             // remove all participants' state
             for (const p of participants || []) {
-                const pStateRef = doc(db, "users", p.uid, "state", "lobbyGroup");
+                const pStateRef = userLobbyGroupDocRef(p.uid);
                 await deleteDoc(pStateRef);
             }
             await markInviteExpired(groupId, inviteCode);
@@ -279,12 +320,12 @@ export default function GroupSetupScreen() {
         } catch (e) {
             console.error("Error joining lobby as host:", e);
         }
-        const stateDocRef = doc(db, "users", meUid!, "state", "lobbyGroup");
+        const stateDocRef = userLobbyGroupDocRef(meUid!);
         await setDoc(stateDocRef, {
             groupId: gid, updatedAt: Date.now(), isHost: true,
         }, { merge: true });
 
-        await setDoc(doc(db, "groups", gid, "sessions", "preset"), {
+        await setDoc(groupSessionPresetDocRef(gid), {
             ownerId: meUid,
             focusSec: (focusH || 0) * 3600 + (focusM || 0) * 60 + (focusS || 0),
             challengePool: Array.from(challengePoolId),
@@ -318,7 +359,7 @@ export default function GroupSetupScreen() {
             setJoinedGid(gid);
             setJoinInput("");
 
-            const stateDocRef = doc(db, "users", meUid!, "state", "lobbyGroup");
+            const stateDocRef = userLobbyGroupDocRef(meUid!);
             await setDoc(stateDocRef, {
                 groupId: gid, updatedAt: Date.now(), isHost: false,
             }, { merge: true });
@@ -335,7 +376,7 @@ export default function GroupSetupScreen() {
         } finally {
             setJoinedGid(null); // unlock Group Select
         }
-        const stateDocRef = doc(db, "users", meUid!, "state", "lobbyGroup");
+        const stateDocRef = userLobbyGroupDocRef(meUid!);
         await deleteDoc(stateDocRef);
     }
 
@@ -369,13 +410,13 @@ export default function GroupSetupScreen() {
                     {active && (
                         <>
                             <TouchableOpacity onPress={active ? onCopy : undefined} disabled={!active} hitSlop={8}>
-                                <Text style={{ color: active ? colors.primary : "grey" }}>Copy</Text>
+                                <Feather name="copy" size={22} color={active ? "black" : "grey"} />
                             </TouchableOpacity>
                         </>
                     )}
                     {!active && (
                         <TouchableOpacity onPress={onRefresh} hitSlop={8}>
-                            <Text style={{ color: colors.primary }}>Refresh</Text>
+                            <MaterialIcons name="refresh" size={22} color="black" />
                         </TouchableOpacity>
                     )}
                 </View>
@@ -427,24 +468,34 @@ export default function GroupSetupScreen() {
 
                 {/* 2) Select group and gen invite code*/}
                 {!disableGroupSelect && (
-                    <AppDropdownList
-                        items={items}
-                        selectedValue={groupId}
-                        onChange={onSelect}
-                        placeholder="Select a group..."
-                        listHeader="My Groups"
-                        maxListHeight={280}
-                        panelSlot={groupId ? (
-                            <InviteInlineRow
-                                code={inviteCode}
-                                active={active}
-                                countdown={countdown}
-                                onCopy={onCopy}
-                                onRefresh={onRefresh}
-                            />
-                        ) : null}
-                        panelSlotVisible={!!groupId}
-                    />
+                    <View ref={triggerRef} onLayout={() => {
+                        requestAnimationFrame(() => {
+                            const node = findNodeHandle(triggerRef.current);
+                            if (!node) return;
+                            triggerRef.current?.measureInWindow?.((x, y, w, h) => {
+                                setTriggerBottom(y + h);
+                            });
+                        });}}>
+                        <AppDropdownList
+                            items={items}
+                            selectedValue={groupId}
+                            onChange={onSelect}
+                            placeholder="Select a group..."
+                            listHeader="My Groups"
+                            emptyListPlaceholder="Not the owner of any group"
+                            maxListHeight={maxListH}
+                            panelSlot={groupId ? (
+                                <InviteInlineRow
+                                    code={inviteCode}
+                                    active={active}
+                                    countdown={countdown}
+                                    onCopy={onCopy}
+                                    onRefresh={onRefresh}
+                                />
+                            ) : null}
+                            panelSlotVisible={!!groupId}
+                        />
+                    </View>
                 )}
 
                 {/* OR: only appear when both 2 and 3 showup */}
@@ -564,7 +615,7 @@ export default function GroupSetupScreen() {
                                 onPress={async () => {
                                     const sid = genId();
                                     try {
-                                        await setDoc(doc(db, "groups", groupId!, "sessions", sid), {
+                                        await setDoc(groupSessionDocRef(groupId!, sid), {
                                             sessionId: sid,
                                             startedAt: Date.now(),
                                             focusTotalMs: 0,

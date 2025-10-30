@@ -8,16 +8,24 @@ import {
     Keyboard, TouchableWithoutFeedback, Linking, Share
 } from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
-import { auth, db } from "@/shared/firebase";
-import {doc, onSnapshot, getDoc, setDoc, updateDoc, increment} from "firebase/firestore";
+import { auth } from "@/shared/firebase";
+import {onSnapshot, getDoc, setDoc, updateDoc, increment} from "firebase/firestore";
 import * as ImagePicker from "expo-image-picker";
 import { sessionStyles as styles } from "@/shared/styles/SessionStyle";
 import { GroupSessionSummary, SessionSummary } from "@/shared/types/models";
 import HeaderBackButton from "@/shared/components/HeaderBackButton";
 import FontAwesome6 from '@expo/vector-icons/FontAwesome6';
+import {
+    groupDocRef,
+    groupSessionDocRef,
+    userDocRef,
+    userGroupSessionDocRef,
+    userSessionDocRef
+} from "@/features/session/sessionDocHelpers";
+import {formatHumanTime} from "@/features/session/index";
 
-const CLOUDINARY_CLOUD = process.env.CLOUDINARY_CLOUD!;
-const CLOUDINARY_PRESET = process.env.CLOUDINARY_PRESET!;
+const CLOUDINARY_CLOUD = process.env.EXPO_PUBLIC_CLOUDINARY_CLOUD!;
+const CLOUDINARY_PRESET = process.env.EXPO_PUBLIC_CLOUDINARY_PRESET!;
 
 function sanitizePath(s: string) {
     return String(s || "").trim().replace(/[^a-zA-Z0-9._-]+/g, "_").slice(0, 120);
@@ -25,7 +33,6 @@ function sanitizePath(s: string) {
 
 // publicId shape: COMP5216/<username>/<groupOrPersonal>_sessionId
 async function uploadToCloudinary(localUri: string, publicId: string): Promise<string> {
-    console.log(CLOUDINARY_CLOUD, CLOUDINARY_PRESET);
     const data = new FormData();
     data.append("file", { uri: localUri, name: "review.jpg", type: "image/jpeg" } as any);
     data.append("upload_preset", CLOUDINARY_PRESET);
@@ -41,22 +48,6 @@ async function uploadToCloudinary(localUri: string, publicId: string): Promise<s
 type RouteParams =
     | { kind: "group"; groupId: string; sid: string }
     | { kind: "personal"; sid: string; uid?: string };
-
-const pad2 = (n: number) => (n < 10 ? `0${n}` : String(n));
-function splitSeconds(ms: number) {
-    const sec = Math.max(0, Math.ceil((ms || 0) / 1000));
-    const h = Math.floor(sec / 3600);
-    const m = Math.floor((sec % 3600) / 60);
-    const s = sec % 60;
-    return { h, m, s };
-}
-function formatHumanTime(ms: number) {
-    const { h, m, s } = splitSeconds(ms);
-    const hh = h > 0 ? `${h} h ` : "";
-    const mm = m > 0 ? `${m} m` : "";
-    const ss = s > 0 ? ` ${s} s` : "0 s";
-    return `${hh}${mm}${ss}`.trim();
-}
 
 export default function SessionReviewScreen() {
     const nav = useNavigation<any>();
@@ -155,8 +146,8 @@ export default function SessionReviewScreen() {
         if (!uid) return;
         const sid = (params as any).sid as string;
         const ref = params.kind === "group"
-            ? doc(db, "users", uid, "group_sessions", sid)
-            : doc(db, "users", uid, "sessions", sid);
+            ? userGroupSessionDocRef(uid, sid)
+            : userSessionDocRef(uid, sid);
         await setDoc(ref, {
             photoUri: localUri ?? null,
             desc: (description ?? "").trim() || null,
@@ -168,12 +159,12 @@ export default function SessionReviewScreen() {
         const u = auth.currentUser;
         const fallback = (u?.email?.split("@")[0]) || (u?.uid?.slice(0, 6)) || "user";
         (async () => {
-            const userDoc = await getDoc(doc(db, "users", u?.uid || ""));
+            const userDoc = await getDoc(userDocRef(u?.uid || ""));
             const d = userDoc.data() as any;
             setUserName((d?.nickName || d?.username || fallback).toString());
             if (params.kind === "group") {
                 try {
-                    const g = await getDoc(doc(db, "groups", params.groupId));
+                    const g = await getDoc(groupDocRef(params.groupId));
                     const d = g.data() as any;
                     setGroupName((d?.name || d?.groupName || "").toString());
                 } catch {}
@@ -189,7 +180,7 @@ export default function SessionReviewScreen() {
 
         const attach = async () => {
             if (params.kind === "group") {
-                const ref = doc(db, "groups", params.groupId, "sessions", params.sid);
+                const ref = groupSessionDocRef(params.groupId, params.sid);
                 unsub = onSnapshot(ref, (snap) => {
                     const sum = (snap.data() as GroupSessionSummary) || null;
                     if (sum) {
@@ -201,7 +192,7 @@ export default function SessionReviewScreen() {
             } else {
                 const uid = params.uid || auth.currentUser?.uid;
                 if (!uid) {return; }
-                const ref = doc(db, "users", uid, "sessions", params.sid);
+                const ref = userSessionDocRef(uid, params.sid);
                 unsub = onSnapshot(ref, (snap) => {
                     const sum = (snap.data() as SessionSummary) || null;
                     if (sum) {
@@ -222,7 +213,7 @@ export default function SessionReviewScreen() {
             if (params.kind === "group") {
                 // Update group stats
                 try {
-                    const groupStats = doc(db, "groups", params.groupId);
+                    const groupStats = groupDocRef(params.groupId);
                     await updateDoc(groupStats, {
                         timeStudied: increment(Math.round(elapsedMs / 1000 / 60)),
                         totalChallenges: increment(challenges),

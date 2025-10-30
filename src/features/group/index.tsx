@@ -1,7 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Button, FlatList, Modal, Pressable, Text, TextInput, View, StyleSheet, TouchableOpacity } from "react-native";
-import { Ionicons, MaterialIcons } from "@expo/vector-icons";
-import SafeScreen from "@/shared/components/SafeScreen";
+import { ActivityIndicator, Button, FlatList, Modal, Text, TextInput, View, TouchableOpacity } from "react-native";
 import { auth } from "@/shared/firebase";
 import { createGroup, joinGroup, leaveGroup, subscribeMyGroups } from "@/services";
 import { alertInfo, alertError } from "@/shared/utils/alerts";
@@ -10,6 +8,7 @@ import { useNavigation } from "@react-navigation/native";
 import { styles } from "@/shared/styles/GroupListStyle";
 import * as Clipboard from 'expo-clipboard';
 import AppButton from "@/shared/components/AppButton";
+import Feather from "@expo/vector-icons/Feather";
 
 export default function GroupScreen() {
     const uid = auth.currentUser?.uid ?? null;
@@ -83,11 +82,11 @@ export default function GroupScreen() {
                 <Text style={styles.groupMembers}>Members: {item.memberCount ?? "-"}</Text>
 
                 <TouchableOpacity onPress={() => copyGroupId(item.id)}>
-                    <MaterialIcons name="content-copy" size={22} color="black" style={styles.icon} />
+                    <Feather name="copy" size={22} color="black" style={styles.icon} />
                 </TouchableOpacity>
                 {/* TODO: check if group owner, delete group if yes else leave */}
                 <TouchableOpacity onPress={() => leaveGroup(item.id)}>
-                    <MaterialIcons name="delete" size={22} color="black" style={styles.icon} />
+                    <Feather name="trash-2" size={22} color="black" style={styles.icon} />
                 </TouchableOpacity>
             </View>
         </TouchableOpacity>
@@ -124,13 +123,14 @@ export default function GroupScreen() {
                     <Text style={styles.noGroup}>You haven’t joined any groups yet. Create or join one to get started.</Text>
                 </View>
             ) : (
-                <View>
+                <View style={{ flex: 1 }}>
                     <Buttons />
                     <FlatList
                         data={items}
                         keyExtractor={(item) => item.id}
                         renderItem={renderGroup}
-                        contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 10 }}
+                        style={{ flex: 1 }}
+                        contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 20 }}
                     />
                 </View>
             )}

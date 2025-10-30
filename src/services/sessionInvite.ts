@@ -10,7 +10,7 @@ import {
     runTransaction, getDocs, writeBatch
 } from "firebase/firestore";
 import {INVITE_TTL_MS} from "@/shared/constants";
-import {inviteDocRef, inviteIndexDocRef, lobbyDocRef} from "@/features/session/group/groupSessionDocHelpers";
+import {inviteDocRef, inviteIndexDocRef, lobbyDocRef} from "@/features/session/sessionDocHelpers";
 
 const generateInviteCode = () =>
     Math.random().toString(36).slice(2, 8).toUpperCase();

@@ -21,6 +21,7 @@ type AppDropdownListProps = {
     onChange: (id: string) => void;
     placeholder?: string;
     listHeader?: string;
+    emptyListPlaceholder?: string;
     renderItem?: (item: Item, selected: boolean) => React.ReactNode;
     maxListHeight?: number;
     dimBackground?: boolean;
@@ -35,6 +36,7 @@ export function AppDropdownList({
                                     onChange,
                                     placeholder,
                                     listHeader,
+                                    emptyListPlaceholder,
                                     renderItem,
                                     maxListHeight = 260,
                                     dimBackground = false,
@@ -78,7 +80,6 @@ export function AppDropdownList({
     return (
         <>
             <View ref={anchorRef} onLayout={onAnchorLayout}>
-                {/* 触发行 */}
                 <TouchableOpacity
                     activeOpacity={0.9}
                     onPress={onOpen}
@@ -100,7 +101,6 @@ export function AppDropdownList({
                     </View>
                 </TouchableOpacity>
 
-                {/* 触发行下插槽：与触发行同卡片，形成一个整体外观 */}
                 {panelSlotVisible && (
                     <View style={[styles.card,{
                         borderTopLeftRadius: 0,
@@ -112,7 +112,7 @@ export function AppDropdownList({
                 )}
             </View>
 
-            {/* 悬浮面板（背景不变灰），定位在“容器底边”下方 */}
+            {/* Hover panel, positioned below the bottom edge of the container */}
             <Modal transparent visible={open} animationType="fade" onRequestClose={onClose}>
                 <Pressable onPress={onClose} style={{ flex: 1, backgroundColor: dimBackground ? "rgba(0,0,0,0.35)" : "transparent" }}>
                     {anchorRect && (
@@ -129,9 +129,11 @@ export function AppDropdownList({
                                 style={[styles.card,{paddingBottom: 8, paddingTop: 8
                                 }]}
                             >
-                                {/* 顶部标题 */}
+                                {/* top header */}
                                 <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: 6, paddingBottom: 12 }}>
-                                    <Text style={{ fontSize: 18, fontWeight: "600", }}>{listHeader}</Text>
+                                    <Text style={{ fontSize: 18, fontWeight: "600", }}>
+                                        {items.length > 0 ? (listHeader || "Please select") : (emptyListPlaceholder || "No items available")}
+                                    </Text>
                                 </View>
 
                                 {/* Fixed Height Scroll List*/}

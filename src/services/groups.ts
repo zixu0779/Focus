@@ -110,6 +110,11 @@ export function subscribeMyGroups(
                 }
             })
         );
+        rows.sort((a, b) => {
+            const an = a.name ?? "";
+            const bn = b.name ?? "";
+            return an.localeCompare(bn, "en", { sensitivity: "base", numeric: true });
+        });
         cb(rows);
     }, onError);
 

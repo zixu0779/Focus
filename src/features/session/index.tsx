@@ -1,11 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {AppState, AppStateStatus, Button, ScrollView, Text, StyleSheet, View, TouchableOpacity} from "react-native";
+import {AppState, AppStateStatus, ScrollView, Text, View, TouchableOpacity} from "react-native";
 import { useIsFocused, useNavigation } from "@react-navigation/native";
 import * as Haptics from "expo-haptics";
 import { auth, db } from "@/shared/firebase";
 import {
     deleteDoc,
-    doc,
     increment,
     onSnapshot,
     setDoc,
@@ -29,6 +28,12 @@ import {DEFAULT_CHALLENGES} from "@/shared/constants";
 import AppCheckBox from "@/shared/components/AppCheckBox";
 import {ExpandableCard} from "@/shared/components/ExpandableCard";
 import {useNotice} from "@/shared/components/FloatingNotice";
+import {
+    challengePoolDocRef,
+    groupCurrentSessionDocRef,
+    groupSessionDocRef,
+    userCurrentGroupSessionDocRef, userCurrentSessionDocRef, userSessionCommitDocRef, userSessionDocRef
+} from "@/features/session/sessionDocHelpers";
 
 // ---------------- types ----------------
 export type Stage =
@@ -193,7 +198,7 @@ export default function PersonalSession() {
 
         (async () => {
             try {
-                const ptrSnap = await getDoc(doc(db, "users", uid, "state", "groupCurrent"));
+                const ptrSnap = await getDoc(userCurrentGroupSessionDocRef(uid));
                 if (!ptrSnap.exists()) return;
 
                 const { groupId, sid } = ptrSnap.data() as any;
@@ -202,8 +207,8 @@ export default function PersonalSession() {
                 }
 
                 const [curSnap, sumSnap] = await Promise.all([
-                    getDoc(doc(db, "groups", groupId, "sessions", "current")),
-                    getDoc(doc(db, "groups", groupId, "sessions", sid)),
+                    getDoc(groupCurrentSessionDocRef(groupId)),
+                    getDoc(groupSessionDocRef(groupId, sid)),
                 ]);
                 const cur = curSnap.data() as any | undefined;
                 const sum = sumSnap.data() as any | undefined;
@@ -216,7 +221,7 @@ export default function PersonalSession() {
                 if (stillActive) {
                     navigation.navigate("GroupSession", { groupId, sid, totalMs: 0 });
                 } else {
-                    await deleteDoc(doc(db, "users", uid, "state", "groupCurrent"));
+                    await deleteDoc(userCurrentGroupSessionDocRef(uid));
                 }
             } catch (e) {
                 console.warn("restore group session failed", e);
@@ -233,7 +238,7 @@ export default function PersonalSession() {
             try { await clearScheduledNotification(); } catch {}
         })();
 
-        const ref = doc(db, "users", u.uid, "sessions", "current");
+        const ref = userCurrentSessionDocRef(u.uid);
         return onSnapshot(ref, (snap) => {
             const data = (snap.data() as TimerDoc) || null;
             setSession(data);
@@ -257,7 +262,7 @@ export default function PersonalSession() {
         const sid = summaryIdRef.current ?? session?.summaryId ?? null;
         if (!u || !sid) return;
 
-        const ref = doc(db, "users", u.uid, "sessions", sid);
+        const ref = userSessionDocRef(u.uid, sid);
         return onSnapshot(ref, (snap) => {
             const sum = (snap.data() as SessionSummary) || null;
             if (sum) {
@@ -295,7 +300,7 @@ export default function PersonalSession() {
         let sid = summaryIdRef.current ?? session?.summaryId ?? null;
         if (!sid) {
             sid = genId();
-            await setDoc(doc(db, "users", u.uid, "sessions", sid), {
+            await setDoc(userSessionDocRef(u.uid, sid), {
                 sessionId: sid,
                 startedAt: Date.now(),
                 focusTotalMs: 0,
@@ -309,10 +314,10 @@ export default function PersonalSession() {
 
     async function commitPhaseTx(s: TimerDoc) {
         const u = auth.currentUser!;
-        const sessRef = doc(db, "users", u.uid, "sessions", "current");
-        const summaryRef = doc(db, "users", u.uid, "sessions", (s.summaryId as string));
-        const commitRef = doc(
-            db, "users", u.uid, "sessions", (s.summaryId as string), "commits", (s.phaseUid as string)
+        const sessRef = userCurrentSessionDocRef(u.uid);
+        const summaryRef = userSessionDocRef(u.uid, (s.summaryId as string));
+        const commitRef = userSessionCommitDocRef(
+            u.uid, (s.summaryId as string), (s.phaseUid as string)
         );
 
         await runTransaction(db, async (tx) => {
@@ -333,7 +338,7 @@ export default function PersonalSession() {
             if (cur.mode !== "focus") {
                 const cid = (cur as any).challengeId as string | null | undefined;
                 if (cid) {
-                    const chRef = doc(db, "challenge_pool", cid);
+                    const chRef = challengePoolDocRef(cid);
                     const chSnap = await tx.get(chRef);
                     if (chSnap.exists()) {
                         const data = chSnap.data() as any;
@@ -375,7 +380,7 @@ export default function PersonalSession() {
             await ensureSummary();
             await clearScheduledNotification();
             const tick = Date.now();
-            await setDoc(doc(db, "users", auth.currentUser!.uid, "sessions", "current"), {
+            await setDoc(userCurrentSessionDocRef(auth.currentUser!.uid), {
                 summaryId: summaryIdRef.current,
                 mode,
                 runState: "running", // runState only valid in running phase
@@ -400,7 +405,7 @@ export default function PersonalSession() {
             const add = session.recentStartAt ? Math.max(0, t - session.recentStartAt) : 0;
             const newAccum = session.accumulatedMs + add;
             await clearScheduledNotification();
-            await updateDoc(doc(db, "users", auth.currentUser!.uid, "sessions", "current"), {
+            await updateDoc(userCurrentSessionDocRef(auth.currentUser!.uid), {
                 runState: "paused",
                 recentStartAt: null,
                 accumulatedMs: newAccum,
@@ -416,7 +421,7 @@ export default function PersonalSession() {
         try {
             await clearScheduledNotification();
             const tick = Date.now();
-            await updateDoc(doc(db, "users", auth.currentUser!.uid, "sessions", "current"), {
+            await updateDoc(userCurrentSessionDocRef(auth.currentUser!.uid), {
                 runState: "running",
                 recentStartAt: tick,
             });
@@ -442,7 +447,7 @@ export default function PersonalSession() {
         if (!session) return;
         try {
             await clearScheduledNotification();
-            await updateDoc(doc(db, "users", auth.currentUser!.uid, "sessions", "current"), { mode: "idle" } as Partial<TimerDoc>);
+            await updateDoc(userCurrentSessionDocRef(auth.currentUser!.uid), { mode: "idle" } as Partial<TimerDoc>);
         } catch (e: any) {
             alertError(e, "Failed to skip challenge");
         }
@@ -457,9 +462,9 @@ export default function PersonalSession() {
             const u = auth.currentUser!;
             const sid = summaryIdRef.current ?? session.summaryId ?? null;
             if (sid) {
-                try { await updateDoc(doc(db, "users", u.uid, "sessions", sid), { finishedAt: Date.now() }); } catch {}
+                try { await updateDoc(userSessionDocRef(u.uid, sid), { finishedAt: Date.now() }); } catch {}
             }
-            await deleteDoc(doc(db, "users", u.uid, "sessions", "current"));
+            await deleteDoc(userCurrentSessionDocRef(u.uid));
 
             // reset local stats
             summaryIdRef.current = null;
@@ -862,7 +867,7 @@ export default function PersonalSession() {
     const persistSubpoolIfNeeded = useCallback(async () => {
         const sid = await ensureSummary();
         const u = auth.currentUser!;
-        await updateDoc(doc(db, "users", u.uid, "sessions", sid), {
+        await updateDoc(userSessionDocRef(u.uid, sid), {
             challengeSubpool: Array.from(selectedCIds),
         } as any);
     }, [selectedCIds]);
