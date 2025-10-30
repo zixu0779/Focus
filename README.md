@@ -184,3 +184,12 @@ expo-haptics ~15.0.7 (tactile feedback)
 expo-clipboard ~8.0.7 (copy groupId/invite code)
 
 expo-device ~8.0.7 (device info)
+
+## Future Improvements
+- [ ] Group number limitations and session records paging
+- [ ] More auth options (username/password, social login, password reset)
+- [ ] Challenge pool management for admins to add/edit challenges
+- [ ] My favorite challenges list for quick access
+- [ ] Participant list and chat room in group sessions
+- [ ] Calendar integration for scheduling study sessions
+- [ ] Dark mode support
