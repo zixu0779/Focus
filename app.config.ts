@@ -5,10 +5,10 @@ const IOS_BUNDLE_ID = process.env.EXPO_PUBLIC_IOS_BUNDLE_ID!;
 const ANDROID_PACKAGE = process.env.EXPO_PUBLIC_ANDROID_PACKAGE!;
 
 const config: ExpoConfig = {
-    name: "Group-Study-Timer",
-    slug: "Group-Study-Timer",
-    scheme: "groupstudytimer",
-    version: "1.0.0",
+    name: "Focus",
+    slug: "Focus",
+    scheme: "focus",
+    version: "2.0.0",
     orientation: "portrait",
     icon: "./assets/icon.png",
     userInterfaceStyle: "light",
