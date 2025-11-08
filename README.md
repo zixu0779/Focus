@@ -69,20 +69,20 @@ To create your own Cloudinary account:
 
 To meet sensitive data requirements, `.env` is included in `.gitignore` and not committed to the repo.
 
-However, for grading convenience, below is the exact structure of our `.env` file. 
-Create a `.env` in the project root and paste the values. 
+Below is the exact structure of our `.env` file. 
+Create a `.env` in the project root and paste your values. 
 ```text
-EXPO_PUBLIC_FIREBASE_API_KEY="AIzaSyB8-PeOy4g5lNuFab8Mm5AdQsRoKyRXiPM"
-EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN="group-study-timer.firebaseapp.com"
-EXPO_PUBLIC_FIREBASE_PROJECT_ID="group-study-timer"
-EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET="group-study-timer.firebasestorage.app"
-EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID="295369419552"
-EXPO_PUBLIC_FIREBASE_APP_ID="1:295369419552:web:b269337bf5bde70e484545"
-EXPO_PUBLIC_FIREBASE_MEASUREMENT_ID="G-0CTFQ66DCB"
-EXPO_PUBLIC_IOS_BUNDLE_ID="com.comp5216.t01g03"
-EXPO_PUBLIC_ANDROID_PACKAGE="com.comp5216.t01g03"
-EXPO_PUBLIC_CLOUDINARY_CLOUD="dm5pjdl6s"
-EXPO_PUBLIC_CLOUDINARY_PRESET="comp5216"
+EXPO_PUBLIC_FIREBASE_API_KEY="XXX"
+EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN="XXX"
+EXPO_PUBLIC_FIREBASE_PROJECT_ID="XXX"
+EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET="XXX"
+EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID="XXX"
+EXPO_PUBLIC_FIREBASE_APP_ID="XXX"
+EXPO_PUBLIC_FIREBASE_MEASUREMENT_ID="XXX"
+EXPO_PUBLIC_IOS_BUNDLE_ID="XXX"
+EXPO_PUBLIC_ANDROID_PACKAGE="XXX"
+EXPO_PUBLIC_CLOUDINARY_CLOUD="XXXXXXXXX"
+EXPO_PUBLIC_CLOUDINARY_PRESET="XXXX"
 ```
 
 ## Demo Account
